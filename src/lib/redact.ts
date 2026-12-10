@@ -3,6 +3,8 @@
  * Fonctionne uniquement côté client, sans aucun appel réseau.
  */
 
+import { foldName, isPrenom } from './prenoms'
+
 export type FindingType =
   | 'numero-fiscal'
   | 'securite-sociale'
@@ -184,33 +186,142 @@ const identifierDetector: Detector = (text) => {
   return spans
 }
 
+// --- Identifiants sans libellé ---
+const UNLABELED_ID_RE =
+  /(?<![\p{L}\d]|\d[,.])(?=[\p{L}\d]*\d)[\p{L}\d]+(?: (?=[\p{L}\d]*\d)[\p{L}\d]+)*(?![\p{L}\d])(?![,.]\d)/gu
+const LEGAL_REF_BEFORE =
+  /(?:\bart(?:icles?|\.)?|\bloi|\bd[ée]cret|\bordonnance|\balin[ée]a)[ \t]*(?:n[°º]?[ \t]*)?[LRD]?[ \t.]*$/iu
+const CURRENCY_AFTER = /^[ \t]*(?:€|eur\b|euros?\b)/iu
+
+const unlabeledIdDetector: Detector = (text) => {
+  const spans: Span[] = []
+  for (const m of text.matchAll(UNLABELED_ID_RE)) {
+    const raw = m[0]
+    const start = m.index ?? 0
+    const end = start + raw.length
+    const compact = raw.replace(/ /g, '')
+    if (compact.length < 8) continue
+    if ((compact.match(/\d/g) ?? []).length < 5) continue
+    // années seules (« 2026 2027 ») ou date écrite avec des espaces (« 10 12 2026 »)
+    if (raw.split(' ').every((g) => /^(?:19|20)\d{2}$/.test(g))) continue
+    if (/^\d{1,2} \d{1,2} (?:19|20)\d{2}$/.test(raw)) continue
+    // montant avec devise juste après
+    if (CURRENCY_AFTER.test(text.slice(end, end + 12))) continue
+    // numéro d'article ou de texte de loi
+    if (LEGAL_REF_BEFORE.test(text.slice(Math.max(0, start - 30), start))) continue
+    spans.push({ start, end })
+  }
+  return spans
+}
+
 // --- Noms de personnes ---
 const NAME_WORD = "\\p{Lu}[\\p{L}'’-]+"
 const CIVILITY_RE = new RegExp(
   `(?<![\\p{L}])(?:M\\.|Mme|Mlle|Mr|Madame|Monsieur|Mademoiselle)[ \\t]+(?!(?:Le|La|Les|Du|De|Des)[ \\t])(${NAME_WORD}(?:[ \\t]+${NAME_WORD}){0,3})`,
   'gu',
 )
-// Mots qui, en début de ligne, indiquent un organisme ou une formule, pas une personne.
-const NOT_A_PERSON =
-  /^(?:La|Le|Les|L|Caisse|Agence|Assurances?|Service|Direction|Mutuelle|Minist[èe]re|Mairie|Tr[ée]sor|Centre|Soci[ée]t[ée]|Cabinet|Banque|Pr[ée]fecture|Bonjour|Madame|Monsieur|Cordialement|Bien|Merci|Salutations|Objet|Avis|Votre|Notre|Pi[èe]ces)$/u
+
+function foldWord(w: string): string {
+  return foldName(w).replace(/[.,;:]/g, '')
+}
+
+// Mots (sans accents ni casse) qui indiquent un organisme, une formule, un mois, un jour, une ville
+// générique ou un mot d'administration : jamais un nom de personne.
+const NOT_A_PERSON_WORDS: ReadonlySet<string> = new Set(
+  (
+    'la le les l un une du de des d et ou au aux en sur sous chez par pour vers avec sans' +
+    ' caisse agence assurance assurances service services direction mutuelle ministere mairie tresor centre societe cabinet banque' +
+    ' prefecture bonjour madame monsieur mademoiselle messieurs mesdames cordialement bien merci salutations objet avis votre notre pieces' +
+    ' pole emploi regionale regional departementale departemental nationale national generale general contentieux recouvrement' +
+    ' gestion relation relations accueil comptabilite secretariat urssaf caf dgfip antai cpam cnav msa impots finances publiques tresorerie' +
+    ' republique francaise france europe etat tribunal cour conseil commission comite federation association syndicat office' +
+    ' montant total solde somme reference date numero dossier contrat police facture quittance loyer bail courrier lettre' +
+    ' article alinea page annexe piece demande reponse rappel avertissement mise demeure paiement reglement' +
+    ' copie ampliation expediteur destinataire adresse telephone mail email cedex boite postale bp' +
+    ' janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre' +
+    ' lundi mardi mercredi jeudi vendredi samedi dimanche' +
+    ' paris lyon marseille toulouse nice nantes montpellier strasbourg bordeaux lille rennes reims toulon grenoble dijon angers' +
+    ' ville commune departement region province metropole' +
+    ' siret siren tva iban bic rib nir apl rsa aah pdf'
+  ).split(' '),
+)
+
+function notAPerson(word: string): boolean {
+  return NOT_A_PERSON_WORDS.has(foldWord(word))
+}
+
+const PARTICLE_WORDS: ReadonlySet<string> = new Set(['de', 'du', 'des', 'le', 'la', 'les', 'van', 'von', 'der', 'd', 'l'])
+
+const isAllCaps =(w: string) => /^\p{Lu}[\p{Lu}'’-]+$/u.test(w)
+
 // Ligne destinataire « Prénom NOM » (ou « Prénom Nom »), éventuellement suivie de « , … » ou « - … ».
 const recipientRe = new RegExp(
   `^[ \\t]*((\\p{Lu}\\p{Ll}+(?:-\\p{Lu}\\p{Ll}+)?)[ \\t]+(\\p{Lu}[\\p{L}'’-]+))(?=[ \\t]*(?:$|,|[-–]))`,
   'gmu',
 )
 
+// « Prénom [particule] Nom » au milieu d'une phrase.
+const PARTICLE = "(?:(?:[Dd]e [Ll]a|[Dd]e|[Dd]u|[Dd]es|[Ll]e|[Ll]a|[Vv]an|[Vv]on|[Dd]er)[ \\t]+|[Dd]['’])"
+const SURNAME = "\\p{Lu}[\\p{L}'’]+(?:-\\p{Lu}[\\p{L}'’]+)*"
+const FIRSTNAME = '\\p{Lu}\\p{L}+(?:-\\p{Lu}\\p{L}+)*'
+const fullNameRe = new RegExp(
+  `(?<![\\p{L}\\p{N}'’-])(${FIRSTNAME})[ \\t]+((?:${PARTICLE})*${SURNAME})(?![\\p{L}\\p{N}])`,
+  'gu',
+)
+// « NOM Prénom » (nom en capitales, prénom connu).
+const reversedNameRe = new RegExp(
+  `(?<![\\p{L}\\p{N}'’-])(\\p{Lu}{2,}(?:[-'’]\\p{Lu}{2,})*)[ \\t]+(\\p{Lu}\\p{Ll}+(?:-\\p{Lu}\\p{Ll}+)*)(?![\\p{L}\\p{N}])`,
+  'gu',
+)
+
 const nameDetector: Detector = (text) => {
   const spans: Span[] = []
   for (const m of text.matchAll(CIVILITY_RE)) {
     const name = m[1] ?? ''
+    const first = name.split(/[ \t]+/)[0] ?? ''
+    if (notAPerson(first)) continue
     const start = (m.index ?? 0) + m[0].length - name.length
     spans.push({ start, end: start + name.length })
   }
+  // Ligne destinataire : prénom connu, ou second mot en capitales.
   for (const m of text.matchAll(recipientRe)) {
     const full = m[1] ?? ''
-    if (NOT_A_PERSON.test(m[2] ?? '') || NOT_A_PERSON.test(m[3] ?? '')) continue
+    const a = m[2] ?? ''
+    const b = m[3] ?? ''
+    if (notAPerson(a) || notAPerson(b)) continue
+    if (!isPrenom(a) && !isAllCaps(b)) continue
     const start = (m.index ?? 0) + m[0].indexOf(full)
     spans.push({ start, end: start + full.length })
+  }
+  // « Prénom Nom » au milieu d'une phrase.
+  const fullName = new RegExp(fullNameRe.source, fullNameRe.flags)
+  for (let m = fullName.exec(text); m; m = fullName.exec(text)) {
+    const first = m[1] ?? ''
+    const words = (m[2] ?? '')
+      .split(/[ \t'’]+/)
+      .filter((w) => /^\p{Lu}/u.test(w) && !PARTICLE_WORDS.has(foldWord(w)))
+    const last = words[words.length - 1] ?? ''
+    // prénom inconnu : seulement si le nom est en capitales (≥ 3 lettres) et que le prénom n'est pas en capitales
+    const unknownButCaps = words.every(isAllCaps) && last.length >= 3 && first.length >= 3 && !isAllCaps(first)
+    const ok =
+      words.length > 0 &&
+      !notAPerson(first) &&
+      !words.some(notAPerson) &&
+      (isPrenom(first) || unknownButCaps)
+    const start = m.index
+    if (ok) {
+      spans.push({ start, end: start + m[0].length })
+    } else {
+      // le premier mot n'est pas un prénom : le second peut l'être (« Signé Hélène Moreau »)
+      fullName.lastIndex = start + first.length
+    }
+  }
+  for (const m of text.matchAll(reversedNameRe)) {
+    const last = m[1] ?? ''
+    const first = m[2] ?? ''
+    if (notAPerson(last) || notAPerson(first) || !isPrenom(first)) continue
+    const start = m.index ?? 0
+    spans.push({ start, end: start + m[0].length })
   }
   return spans
 }
@@ -224,6 +335,7 @@ const DETECTORS: Array<[FindingType, Detector]> = [
   ['numero-fiscal', fiscalDetector],
   ['telephone', phoneDetector],
   ['adresse', addressDetector],
+  ['identifiant', unlabeledIdDetector],
   ['nom', nameDetector],
 ]
 
