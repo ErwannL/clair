@@ -35,6 +35,6 @@ test('navigation vers les pages légales et retour', async ({ page }) => {
     await page.getByRole('navigation', { name: 'Informations légales' }).getByRole('link', { name: lien }).click()
     await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible()
     await page.getByRole('link', { name: /Retour à l’accueil/ }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'CLAIR' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /Vos courriers administratifs, enfin clairs/ })).toBeVisible()
   }
 })

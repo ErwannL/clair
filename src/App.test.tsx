@@ -13,7 +13,7 @@ describe('App', () => {
   it('parcours : coller, masquer, expliquer, avertissement visible', async () => {
     const user = userEvent.setup()
     render(<App now={NOW} />)
-    expect(screen.getByRole('heading', { level: 1, name: 'CLAIR' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /Vos courriers administratifs, enfin clairs/ })).toBeInTheDocument()
     // Avertissement présent avant tout résultat (pied de page)
     expect(screen.getByTestId('disclaimer-pied')).toBeVisible()
 

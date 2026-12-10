@@ -60,3 +60,11 @@ Limites connues : détection heuristique (relire le texte masqué) ; l'OCR charg
 - **Rappel** (`src/lib/ics.ts`) : bouton « Ajouter un rappel à mon agenda (.ics) » sur la carte Date limite. Fichier RFC 5545 (CRLF, lignes pliées à 75 octets, échappement, UID unique, DTSTAMP UTC, journée entière, alarmes -P3D et -P1D). Le résumé est générique (« Date limite : courrier <catégorie> ») ; la description reprend les étapes et l'avertissement « information générale ».
 - **Historique** (`src/lib/storage.ts`, `src/components/History.tsx`) : uniquement si la case de consentement est cochée avant l'analyse. Clé `localStorage` `clair.historique.v1` ; ne stocke que id, date d'analyse, catégorie, expéditeur générique, résumé, date limite, montant et étapes, jamais le texte du courrier (brut ou masqué) ni les éléments masqués. Tri par date limite la plus proche, filtre par catégorie, suppression par entrée ou totale, export .ics. « Effacer tout » ne supprime pas l'historique.
 - **Catégories** : badge coloré (contraste AA vérifié par test) sur le résultat et dans l'historique (`src/lib/categories.ts`).
+
+## Direction artistique (« L'aube sur le courrier »)
+
+- **Styles** : `src/styles/` (`tokens.css` = jetons nuit et aube, `base.css`, `site.css`, `app.css`, `fonts.css`). Thème nuit par défaut ; thème aube via `prefers-color-scheme: light` ou la bascule de l'en-tête (état en mémoire, rien n'est écrit dans le stockage du navigateur).
+- **Polices auto-hébergées** (aucun CDN) : `@fontsource-variable/bricolage-grotesque`, `@fontsource/instrument-serif`, `@fontsource-variable/inter` (sous-ensemble latin).
+- **Animations** : CSS seul, sans bibliothèque ; `prefers-reduced-motion` donne un état final statique. View Transitions API en amélioration progressive.
+- **Accessibilité** : `e2e/a11y.spec.ts` lance axe (`wcag2a`, `wcag2aa`, `wcag21aa`) sur l'accueil, le résultat, le modèle de réponse et une page légale, en thème nuit et aube.
+- **Tests e2e** : `PW_PORT` choisit le port, `PW_REUSE=1` réutilise un serveur déjà lancé.

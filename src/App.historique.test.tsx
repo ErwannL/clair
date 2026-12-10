@@ -57,6 +57,9 @@ describe('historique', () => {
 
     await user.click(within(section).getByRole('button', { name: 'Toutes (2)' }))
     await user.click(within(section).getByRole('button', { name: 'Tout supprimer l’historique' }))
+    const dialog = screen.getByRole('dialog', { name: 'Supprimer tout l’historique ?' })
+    expect(localStorage.getItem(HISTORY_KEY)).not.toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Tout supprimer' }))
     expect(screen.queryByTestId('historique')).not.toBeInTheDocument()
     expect(localStorage.getItem(HISTORY_KEY)).toBeNull()
   })

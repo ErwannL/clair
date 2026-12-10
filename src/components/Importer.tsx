@@ -1,6 +1,11 @@
-import { useId, useRef, useState, type DragEvent } from 'react'
+import { useId, useImperativeHandle, useRef, useState, type DragEvent, type ReactNode, type Ref } from 'react'
 import { errorMessage, type TextExtractor } from '../lib/extract'
 import { FIXTURES } from '../fixtures'
+
+export interface ImporterHandle {
+  /** Charge un exemple fictif et lance l'analyse. */
+  loadExample: (id: string) => void
+}
 
 interface Props {
   extractor: TextExtractor
@@ -8,11 +13,15 @@ interface Props {
   onText: (text: string) => void
   /** Appelé quand l'import d'un fichier échoue (le résultat précédent doit être effacé). */
   onError?: () => void
+  /** Contenu de la colonne latérale (consentement, effacement). */
+  side?: ReactNode
+  ref?: Ref<ImporterHandle>
 }
 
-export function Importer({ extractor, disabled = false, onText, onError }: Props) {
+export function Importer({ extractor, disabled = false, onText, onError, side, ref }: Props) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [dragging, setDragging] = useState(false)
   const [example, setExample] = useState(FIXTURES[0]?.id ?? '')
@@ -22,6 +31,7 @@ export function Importer({ extractor, disabled = false, onText, onError }: Props
 
   async function handleFile(file: File) {
     setError(null)
+    setNotice(null)
     setProgress(0)
     try {
       const extracted = await extractor.extract(file, setProgress)
@@ -43,96 +53,111 @@ export function Importer({ extractor, disabled = false, onText, onError }: Props
     if (file && !busy && !disabled) void handleFile(file)
   }
 
-  function loadExample() {
-    const f = FIXTURES.find((x) => x.id === example)
+  function runExample(id: string) {
+    const f = FIXTURES.find((x) => x.id === id)
     if (!f) return
     setError(null)
+    setNotice(null)
+    setExample(id)
     setText(f.texte)
     onText(f.texte)
   }
 
-  return (
-    <section aria-labelledby="titre-import" className="importer">
-      <h2 id="titre-import">1. Votre courrier</h2>
+  useImperativeHandle(ref, () => ({ loadExample: runExample }))
 
-      <div
-        className={`dropzone${dragging ? ' dragging' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault()
-          setDragging(true)
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
-        data-testid="dropzone"
-      >
-        <p>Glissez-déposez ici un PDF ou une photo (JPG, PNG, WEBP, 10 Mo maximum).</p>
-        <input
-          ref={fileRef}
-          id="fichier"
-          type="file"
-          className="visually-hidden"
-          tabIndex={-1}
-          accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-          disabled={busy || disabled}
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) void handleFile(file)
+  return (
+    <div className="importer">
+      <div className="importer-main">
+        <h3 id="titre-import" className="panel-title">Votre courrier</h3>
+        <div
+          className={`dropzone${dragging ? ' dragging' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragging(true)
           }}
-        />
-        <label htmlFor="fichier" className="button file-button" tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              fileRef.current?.click()
-            }
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          data-testid="dropzone"
+        >
+          <svg className="dz-border" aria-hidden="true" focusable="false">
+            <rect x="1" y="1" width="100%" height="100%" rx="19" ry="19" />
+          </svg>
+          <svg className="dz-icon" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 8h14l8 8v24H14z" />
+            <path d="M28 8v8h8" />
+            <path d="M25 34V24m-5 5l5-5 5 5" />
+          </svg>
+          <p className="dz-title">Glissez-déposez ici un PDF ou une photo</p>
+          <p className="hint">JPG, PNG, WEBP ou PDF, 10 Mo maximum. Le fichier est lu dans votre navigateur et n’est envoyé nulle part.</p>
+          <input
+            ref={fileRef}
+            id="fichier"
+            type="file"
+            className="visually-hidden"
+            tabIndex={-1}
+            aria-label="Fichier du courrier"
+            accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+            disabled={busy || disabled}
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) void handleFile(file)
+            }}
+          />
+          <button type="button" className="btn btn-ghost file-button" disabled={busy || disabled} onClick={() => fileRef.current?.click()}>
+            Choisir un fichier
+          </button>
+        </div>
+
+        {busy && (
+          <div className="progress" role="status">
+            <label htmlFor="progression">Lecture du fichier en cours…</label>
+            <progress id="progression" max={100} value={Math.round(progress * 100)}>
+              {Math.round(progress * 100)} %
+            </progress>
+          </div>
+        )}
+        {notice && (
+          <p role="status" className="notice" data-testid="notice-import">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+
+        <form
+          className="paste"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (text.trim()) onText(text)
           }}
         >
-          Choisir un fichier
-        </label>
-        <p className="hint">Le fichier est lu dans votre navigateur. Il n’est envoyé nulle part.</p>
+          <label htmlFor="courrier">Collez le texte de votre courrier</label>
+          <textarea id="courrier" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
+          <button type="submit" className="btn btn-primary" disabled={disabled || busy || text.trim() === ''}>
+            Analyser le courrier
+          </button>
+        </form>
       </div>
 
-      {busy && (
-        <div className="progress" role="status">
-          <label htmlFor="progression">Lecture du fichier en cours…</label>
-          <progress id="progression" max={100} value={Math.round(progress * 100)}>
-            {Math.round(progress * 100)} %
-          </progress>
+      <div className="importer-side">
+        <div className="examples side-card">
+          <label htmlFor={exampleId}>Exemple fictif</label>
+          <select id={exampleId} value={example} onChange={(e) => setExample(e.target.value)}>
+            {FIXTURES.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.titre}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn btn-ghost" onClick={() => runExample(example)} disabled={disabled || busy}>
+            Essayer avec un exemple fictif
+          </button>
         </div>
-      )}
-
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (text.trim()) onText(text)
-        }}
-      >
-        <label htmlFor="courrier">Collez le texte de votre courrier</label>
-        <textarea id="courrier" rows={10} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" disabled={disabled || busy || text.trim() === ''}>
-          Analyser le courrier
-        </button>
-      </form>
-
-      <div className="examples">
-        <label htmlFor={exampleId}>Exemple fictif</label>
-        <select id={exampleId} value={example} onChange={(e) => setExample(e.target.value)}>
-          {FIXTURES.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.titre}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="secondary" onClick={loadExample} disabled={disabled || busy}>
-          Essayer avec un exemple fictif
-        </button>
+        {side}
       </div>
-    </section>
+    </div>
   )
 }

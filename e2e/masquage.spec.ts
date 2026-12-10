@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('parcours : coller un courrier fictif, masquer et expliquer', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
-  await expect(page.getByRole('heading', { level: 1, name: 'CLAIR' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Vos courriers administratifs, enfin clairs/ })).toBeVisible()
   await expect(page.getByTestId('disclaimer-pied')).toBeVisible()
 
   await page

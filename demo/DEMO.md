@@ -31,7 +31,11 @@ manuellement (« Run workflow »). Ouvrir l'exécution, section Artifacts, tél�
 Accueil vide, texte collé, résultat, les 6 exemples fictifs, modèle de réponse (avec édition
 d'une ligne), erreurs d'import (.txt, fichier de plus de 10 Mo), 3 pages légales, « Effacer
 tout », puis accueil et résultat sur mobile (iPhone 13, 390×844), puis (bureau) historique avec
-consentement, filtre par catégorie, rappel .ics et suppression d'une entrée.
+consentement, filtre par catégorie, rappel .ics et suppression d'une entrée, les dialogues de
+confirmation (changement de type de réponse après édition, « Tout supprimer l'historique »), un toast
+de statut, et le thème aube (accueil et résultat). La capture 01 montre le hero au moment lisible de
+l'animation ; les captures pleine page de l'accueil (18, 29) sont faites en mouvement réduit, avec
+l'illustration à l'état final.
 
 ## Captures
 
@@ -48,7 +52,10 @@ consentement, filtre par catégorie, rappel .ics et suppression d'une entrée.
 | Après « Effacer tout »<br>![](screenshots/17-apres-effacer-tout.png) | Mobile : accueil<br>![](screenshots/18-mobile-accueil.png) |
 | Mobile : résultat<br>![](screenshots/19-mobile-resultat.png) | Historique (3 entrées)<br>![](screenshots/20-historique.png) |
 | Historique filtré (CAF)<br>![](screenshots/21-historique-filtre-caf.png) | Rappel .ics (carte Date limite)<br>![](screenshots/22-rappel-ics.png) |
-| Historique après suppression<br>![](screenshots/23-historique-apres-suppression.png) | |
+| Historique après suppression<br>![](screenshots/23-historique-apres-suppression.png) | Thème aube : accueil<br>![](screenshots/24-theme-aube-accueil.png) |
+| Dialogue : supprimer l'historique<br>![](screenshots/25-dialogue-supprimer-historique.png) | Dialogue : remplacer la lettre<br>![](screenshots/26-dialogue-changement-type.png) |
+| Toast de téléchargement<br>![](screenshots/27-toast-telechargement.png) | Thème aube : résultat et réponse<br>![](screenshots/28-theme-aube-resultat.png) |
+| Accueil complet (mouvement réduit)<br>![](screenshots/29-accueil-page-complete.png) | |
 
 ## Ce qui ne marche pas encore
 
@@ -70,9 +77,7 @@ Limites connues du produit :
 - **Mentions légales** : éditeur, directeur de publication, hébergeur et contact RGPD sont
   `[À COMPLÉTER]` (décision humaine).
 - **Non déployé publiquement** : l'application ne tourne qu'en local ou en CI.
-- **Pas d'audit d'accessibilité automatisé** (axe ou autre) ; seuls des contrôles manuels ont été faits.
-- **Pas de modale de confirmation** : « Effacer tout » agit immédiatement ; le changement de type
-  de réponse utilise une confirmation native du navigateur.
+- **« Effacer tout » sans confirmation** : il agit immédiatement (il ne touche pas à l'historique).
 
 Constatations à la lecture des captures :
 
@@ -85,4 +90,4 @@ Constatations à la lecture des captures :
   seul le « texte réellement analysé » est masqué et transmis à l'explication.
 - **Vidéo** : la vidéo ne porte aucune légende ni voix ; elle ne montre que le parcours bureau.
 
-Corrigé dans cette version : masquage des exemples (code postal, ville, nom, identifiants, téléphone fictif), extraits de date coupés sur des mots entiers, résultat effacé après une erreur d'import, défilement vers le résultat (respecte `prefers-reduced-motion`), correcteur orthographique désactivé sur la lettre, horloge figée au 10/12/2026 pour des captures reproductibles.
+Corrigé dans cette version : refonte visuelle « L'aube sur le courrier » (thèmes nuit et aube, dialogues accessibles, toasts, audit axe automatisé sur 4 vues en 2 thèmes) ; masquage des exemples (code postal, ville, nom, identifiants, téléphone fictif), extraits de date coupés sur des mots entiers, résultat effacé après une erreur d'import, défilement vers le résultat (respecte `prefers-reduced-motion`), correcteur orthographique désactivé sur la lettre, horloge figée au 10/12/2026 pour des captures reproductibles.

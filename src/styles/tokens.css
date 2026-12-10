@@ -1,0 +1,129 @@
+/* Jetons de design CLAIR — « L'aube sur le courrier ».
+   Thème nuit par défaut ; thème aube via prefers-color-scheme: light ou via data-theme (bascule en mémoire). */
+:root {
+  color-scheme: dark;
+
+  /* Fonds et surfaces */
+  --bg: #0a0d14;
+  --bg-elev: #111622;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-strong: rgba(255, 255, 255, 0.1);
+  --surface-solid: #161b27; /* repli opaque sans backdrop-filter */
+  --surface-border: rgba(255, 255, 255, 0.12);
+  --surface-sheen: rgba(255, 255, 255, 0.09);
+  --surface-edge: rgba(255, 255, 255, 0.2);
+
+  /* Texte */
+  --text: #f4efe6;
+  --text-muted: #b9b3a8;
+
+  /* Couleurs d'aube (remplissages) */
+  --dawn-amber: #ffb547;
+  --dawn-coral: #ff7a59;
+  --glow-mint: #5eead4;
+  --sky: #8ab4ff;
+  --danger: #ff8a80;
+
+  /* Couleurs d'aube utilisées comme TEXTE ou trait fin (assombries en thème aube) */
+  --amber-text: #ffb547;
+  --coral-text: #ff9a7d;
+  --mint-text: #5eead4;
+  --sky-text: #8ab4ff;
+  --danger-text: #ff8a80;
+
+  /* Papier */
+  --paper: #f7f1e6;
+  --ink: #1b1a17;
+  --ink-muted: #5a5448;
+  --paper-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.7);
+
+  /* Interaction */
+  --focus: #ffb547;
+  --focus-paper: #8a4b00;
+  --btn-bg: linear-gradient(135deg, #ffc566 0%, #ffa740 100%);
+  --btn-text: #1b1a17;
+  --btn-border: rgba(255, 255, 255, 0.35);
+  --glow: 0 18px 60px -18px rgba(255, 181, 71, 0.45);
+  --glow-strong: 0 0 0 1px rgba(255, 181, 71, 0.5), 0 14px 50px -8px rgba(255, 181, 71, 0.6);
+  --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8);
+  --aurora-opacity: 0.55;
+  --grain-opacity: 0.05;
+  --header-bg: rgba(10, 13, 20, 0.62);
+  --header-solid: #0d111a;
+
+  /* Mesures */
+  --r-card: 20px;
+  --r-pill: 999px;
+  --content: 1120px;
+  --gutter: clamp(18px, 4vw, 32px);
+  --section-y: clamp(64px, 10vw, 120px);
+
+  /* Typo */
+  --font-display: 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+/* Thème aube (clair) */
+:root[data-theme='dawn'] {
+  color-scheme: light;
+  --bg: #f6f1e8;
+  --bg-elev: #fffaf0;
+  --surface: rgba(255, 255, 255, 0.62);
+  --surface-strong: rgba(255, 255, 255, 0.85);
+  --surface-solid: #fffaf1;
+  --surface-border: rgba(22, 20, 15, 0.14);
+  --surface-sheen: rgba(255, 255, 255, 0.7);
+  --surface-edge: rgba(255, 255, 255, 0.95);
+  --text: #16140f;
+  --text-muted: #5a5448;
+  --amber-text: #8a4b00;
+  --coral-text: #a63a1f;
+  --mint-text: #0b6b60;
+  --sky-text: #1d4aa0;
+  --danger-text: #a8201a;
+  --paper: #fffdf8;
+  --paper-shadow: 0 24px 50px -26px rgba(90, 60, 10, 0.45), 0 0 0 1px rgba(22, 20, 15, 0.1);
+  --focus: #8a4b00;
+  --btn-border: rgba(138, 75, 0, 0.55);
+  --glow: 0 18px 50px -20px rgba(200, 110, 20, 0.45);
+  --glow-strong: 0 0 0 1px rgba(138, 75, 0, 0.5), 0 14px 40px -10px rgba(200, 110, 20, 0.55);
+  --shadow: 0 24px 50px -30px rgba(90, 60, 10, 0.45);
+  --aurora-opacity: 0.4;
+  --grain-opacity: 0.06;
+  --header-bg: rgba(246, 241, 232, 0.7);
+  --header-solid: #f6f1e8;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #f6f1e8;
+    --bg-elev: #fffaf0;
+    --surface: rgba(255, 255, 255, 0.62);
+    --surface-strong: rgba(255, 255, 255, 0.85);
+    --surface-solid: #fffaf1;
+    --surface-border: rgba(22, 20, 15, 0.14);
+    --surface-sheen: rgba(255, 255, 255, 0.7);
+    --surface-edge: rgba(255, 255, 255, 0.95);
+    --text: #16140f;
+    --text-muted: #5a5448;
+    --amber-text: #8a4b00;
+    --coral-text: #a63a1f;
+    --mint-text: #0b6b60;
+    --sky-text: #1d4aa0;
+    --danger-text: #a8201a;
+    --paper: #fffdf8;
+    --paper-shadow: 0 24px 50px -26px rgba(90, 60, 10, 0.45), 0 0 0 1px rgba(22, 20, 15, 0.1);
+    --focus: #8a4b00;
+    --btn-border: rgba(138, 75, 0, 0.55);
+    --glow: 0 18px 50px -20px rgba(200, 110, 20, 0.45);
+    --glow-strong: 0 0 0 1px rgba(138, 75, 0, 0.5), 0 14px 40px -10px rgba(200, 110, 20, 0.55);
+    --shadow: 0 24px 50px -30px rgba(90, 60, 10, 0.45);
+    --aurora-opacity: 0.4;
+    --grain-opacity: 0.06;
+    --header-bg: rgba(246, 241, 232, 0.7);
+    --header-solid: #f6f1e8;
+  }
+}

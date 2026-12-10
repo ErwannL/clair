@@ -39,8 +39,9 @@ function Confidentialite() {
       </p>
       <h2>Reconnaissance de texte (OCR)</h2>
       <p>
-        Pour lire une photo, le moteur d’OCR et son dictionnaire de langue sont téléchargés depuis un CDN public
-        (jsDelivr). Seuls ces fichiers sont téléchargés ; votre image reste sur votre appareil.
+        La reconnaissance de texte fonctionne entièrement dans votre navigateur. Le moteur et le dictionnaire français
+        sont servis par le site CLAIR lui-même (environ 5 Mo au premier usage, puis mis en cache) ; aucune image ni
+        aucun texte n’est envoyé à un tiers. Les PDF scannés sont lus page par page (5 pages max).
       </p>
       <h2>Cookies et traceurs</h2>
       <p>CLAIR n’utilise ni cookies ni traceurs. Par défaut, rien n’est écrit dans le stockage de votre navigateur ; seul l’historique, sur votre consentement, y est enregistré.</p>
@@ -81,8 +82,8 @@ function Cgu() {
 
 export function LegalPage({ route }: { route: Exclude<Route, '/'> }) {
   return (
-    <main className="container legal" id="contenu">
-      <p><a href="#/">← Retour à l’accueil</a></p>
+    <main className="container legal" id="contenu" tabIndex={-1}>
+      <p><a href="#/" className="back-link">← Retour à l’accueil</a></p>
       {route === '/mentions-legales' && <Mentions />}
       {route === '/confidentialite' && <Confidentialite />}
       {route === '/cgu' && <Cgu />}
