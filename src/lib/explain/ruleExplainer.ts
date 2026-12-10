@@ -1,6 +1,8 @@
 import { AUTRE, KNOWLEDGE } from './knowledge'
-import { findAmount, findDeadline, fold } from './dates'
+import { findAmount, findDeadlineInfo, fold } from './dates'
 import type { Categorie, Confiance, Explainer, Explanation } from './types'
+
+export const RECEPTION_STEP = 'Vérifiez la date de réception : le délai court souvent à partir de celle-ci.'
 
 type Known = Exclude<Categorie, 'autre'>
 
@@ -26,7 +28,8 @@ function confidence(score: number, lead: number): Confiance {
 
 export function explainRules(maskedText: string): Explanation {
   const { categorie, score, lead } = classify(maskedText)
-  const dateLimite = findDeadline(maskedText)
+  const { deadline: dateLimite, needsReceptionDate } = findDeadlineInfo(maskedText)
+  const verifierReception = needsReceptionDate ? [RECEPTION_STEP] : []
   const montant = findAmount(maskedText)
 
   if (categorie === 'autre') {
@@ -38,7 +41,7 @@ export function explainRules(maskedText: string): Explanation {
       dateLimite,
       montant,
       consequences: AUTRE.consequences,
-      etapes: [...AUTRE.etapes],
+      etapes: [...verifierReception, ...AUTRE.etapes],
       confiance: 'basse',
     }
   }
@@ -53,7 +56,7 @@ export function explainRules(maskedText: string): Explanation {
     dateLimite,
     montant,
     consequences: k.consequences,
-    etapes: [...k.etapes],
+    etapes: [...verifierReception, ...k.etapes],
     confiance: confidence(score, lead),
   }
 }

@@ -106,12 +106,22 @@ function write(entries: HistoryEntry[], backend: StorageBackend): boolean {
   }
 }
 
-/** Ne fait rien si `consent` est faux. Renvoie vrai si l'entrée a été enregistrée. */
+function isSameAnalysis(a: HistoryEntry, b: HistoryEntry): boolean {
+  return a.categorie === b.categorie && a.dateLimite === b.dateLimite && a.montant === b.montant && a.resume === b.resume
+}
+
+/**
+ * Ne fait rien si `consent` est faux. Une entrée de même catégorie, date limite, montant et résumé
+ * qu'une entrée existante la remplace (l'entrée la plus récente, avec sa nouvelle date d'analyse,
+ * passe en tête) au lieu de s'ajouter. Renvoie vrai si l'entrée a été enregistrée.
+ */
 export function saveIfConsented(consent: boolean, entry: HistoryEntry, backend: StorageBackend | undefined = defaultBackend()): boolean {
   if (!consent || !backend) return false
   const clean = sanitize(entry)
   if (!clean) return false
-  const entries = [clean, ...loadHistory(backend).filter((x) => x.id !== clean.id)].slice(0, MAX_ENTRIES)
+  // Dédoublonnage : une analyse identique (catégorie, date limite, montant, résumé) remplace l'ancienne.
+  const others = loadHistory(backend).filter((x) => x.id !== clean.id && !isSameAnalysis(x, clean))
+  const entries = [clean, ...others].slice(0, MAX_ENTRIES)
   return write(entries, backend)
 }
 

@@ -142,7 +142,7 @@ export function ResultView({ explanation: e, maskedText, findings, now = new Dat
               ))}
             </ol>
           </article>
-          <section aria-labelledby="titre-masques" className="tile tile-masked glass masked">
+          <article aria-labelledby="titre-masques" className="tile tile-masked glass masked">
             <h3 id="titre-masques" className="tile-title">Ce qui a été masqué avant l’analyse ({findings.length})</h3>
             {findings.length === 0 ? (
               <p>Aucune donnée sensible détectée. Relisez tout de même le texte avant de continuer.</p>
@@ -162,7 +162,7 @@ export function ResultView({ explanation: e, maskedText, findings, now = new Dat
                 <MaskedText text={maskedText} />
               </pre>
             </details>
-          </section>
+          </article>
         </div>
       </div>
     </section>

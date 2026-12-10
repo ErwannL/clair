@@ -4,7 +4,8 @@ import { defineConfig, devices } from '@playwright/test'
 const { defaultBrowserType: _browser, ...mobile } = devices['iPhone 13']
 void _browser
 const chromiumPath = process.env.PW_CHROMIUM_PATH
-const port = process.env.PW_PORT ?? '4173'
+// Port configurable pour éviter qu'un serveur d'une autre session soit réutilisé par erreur.
+const port = Number(process.env.PW_PORT ?? 4173)
 
 export default defineConfig({
   testDir: '.',
@@ -46,6 +47,7 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npm run preview -- --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
+    // Réutiliser un serveur existant seulement sur demande explicite (PW_REUSE=1).
     reuseExistingServer: process.env.PW_REUSE === '1',
     timeout: 120_000,
     cwd: '..',

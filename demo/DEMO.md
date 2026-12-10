@@ -59,35 +59,58 @@ l'illustration à l'état final.
 
 ## Ce qui ne marche pas encore
 
-Limites connues du produit :
+Limites connues du produit (liste honnête, à jour) :
 
-- **Pas d'IA** : l'explication vient d'un analyseur à règles par mots-clés. Il peut se tromper
-  (catégorie, expéditeur, demande) ; un texte non reconnu donne la catégorie « autre » avec une
-  confiance basse.
-- **OCR non testé en e2e** : tesseract.js télécharge son moteur et la langue `fra` depuis un CDN
-  au premier usage (réseau requis, premier import lent). Aucun test e2e ne couvre une vraie
-  photo.
-- **PDF scannés** (sans couche texte) non OCRisés : un message d'erreur est affiché.
-- **Dates relatives limitées** : seuls les formats de date français explicites sont reconnus.
-- **Historique local limité** : stocké dans le navigateur (localStorage) uniquement, sans
-  synchronisation entre appareils ; la case doit être cochée avant l'analyse ; 100 entrées au maximum ;
-  il disparaît si l'on vide les données du site.
-- **Rappel .ics** : un événement journée entière avec alarmes à 3 jours et 1 jour ; non testé
-  dans les vrais clients agenda (Google, Apple, Outlook), seulement sur le format du fichier.
+**OCR (photos et PDF scannés)**
+
+- Au plus **5 pages OCRisées par PDF** (celles sans couche texte) ; au-delà, un avertissement s'affiche.
+- La qualité dépend de la netteté : une photo floue ou de travers donne un texte erroné. **Relire le
+  texte reconnu avant d'analyser.**
+- Le **premier OCR est lent** (environ 5 Mo à charger, puis 5 à 30 s par page) ; ensuite le moteur est en cache.
+- **Français uniquement** ; l'écriture manuscrite est mal reconnue.
+
+**Masquage heuristique (à relire toujours)**
+
+- Les noms sont détectés après une civilité, sur une ligne « destinataire », ou en milieu de phrase si un
+  prénom courant (environ 390) est suivi d'un nom. Un **prénom rare + nom en minuscules, un nom seul ou un
+  surnom ne sont pas masqués**.
+- Les identifiants sans libellé sont masqués dès 8 caractères alphanumériques dont au moins 5 chiffres (y
+  compris reliés par `-`, `/` ou `.`) ; les plus courts ne le sont pas, et un long nombre sans devise peut
+  être masqué à tort. Dates, heures, montants, articles de loi et numéros de téléphone sont épargnés.
+- La zone « Collez le texte » et la liste « Ce qui a été masqué » affichent les valeurs d'origine, à l'écran
+  seulement ; seul le « texte réellement analysé » est masqué et transmis à l'explication.
+
+**Dates et rappel**
+
+- Années sur 4 ou 2 chiffres. Un délai relatif (« sous 30 jours ») est calculé depuis la date du courrier si
+  elle est identifiable ; sinon aucune date n'est proposée et une étape « Vérifiez la date de réception »
+  est ajoutée. Les jours fériés sont ignorés pour les jours ouvrés.
+- Le **rappel .ics (9 h)** est vérifié par ical.js ; il n'a **pas** été importé dans Google, Apple ou Outlook.
+
+**Historique**
+
+- Local (localStorage), 100 entrées au maximum, sans synchronisation entre appareils ; la case doit être
+  cochée avant l'analyse. Il est dédoublonné : deux courriers différents avec le même résumé, la même date
+  et le même montant fusionnent aussi.
+
+**Produit et projet**
+
+- **Pas d'IA** : l'explication vient de règles par mots-clés (catégorie, expéditeur ou demande parfois
+  faux ; texte non reconnu = catégorie « autre », confiance basse). Décision humaine en attente.
 - **Mentions légales** : éditeur, directeur de publication, hébergeur et contact RGPD sont
-  `[À COMPLÉTER]` (décision humaine).
+  `[À COMPLÉTER]`. Décision humaine en attente.
 - **Non déployé publiquement** : l'application ne tourne qu'en local ou en CI.
 - **« Effacer tout » sans confirmation** : il agit immédiatement (il ne touche pas à l'historique).
 
-Constatations à la lecture des captures :
+**Design et accessibilité**
 
-- **Masquage heuristique** : les noms de personnes sont détectés après une civilité ou sur une ligne
-  « Prénom NOM » seule ; un nom écrit autrement (au milieu d'une phrase, sans civilité) n'est pas
-  masqué. Les identifiants ne sont masqués que s'ils suivent un libellé connu (N° allocataire,
-  contrat, dossier, SIRET…). Relire toujours le texte masqué.
-- **Zone de saisie et liste des éléments masqués** : le texte collé dans la zone « Collez le texte »
-  et la liste « Ce qui a été masqué » affichent les valeurs d'origine, à l'écran seulement ;
-  seul le « texte réellement analysé » est masqué et transmis à l'explication.
+- Axe (wcag2a, wcag2aa, wcag21aa) : zéro violation sur accueil, résultat, modèle de réponse et page légale,
+  en thèmes nuit et aube, sur Chromium, Firefox et WebKit. Les contrastes du texte posé sur des dégradés
+  (aurore du hero, tuiles teintées) ne sont pas mesurables par axe : ils ont été vérifiés à la main sur les
+  captures. Le contrôle de la page entière après un résultat n'est pas fait sous Firefox (axe y fait planter
+  l'onglet de test, cause non élucidée).
+- Pas de test avec un lecteur d'écran réel (NVDA, VoiceOver) ni sur de vrais appareils mobiles ; les
+  captures mobiles sont émulées (Chromium, iPhone 13).
+- L'illustration du hero et les révélations au scroll sont désactivées sous `prefers-reduced-motion`
+  (état final statique) ; les View Transitions n'existent que sur les navigateurs qui les gèrent.
 - **Vidéo** : la vidéo ne porte aucune légende ni voix ; elle ne montre que le parcours bureau.
-
-Corrigé dans cette version : refonte visuelle « L'aube sur le courrier » (thèmes nuit et aube, dialogues accessibles, toasts, audit axe automatisé sur 4 vues en 2 thèmes) ; masquage des exemples (code postal, ville, nom, identifiants, téléphone fictif), extraits de date coupés sur des mots entiers, résultat effacé après une erreur d'import, défilement vers le résultat (respecte `prefers-reduced-motion`), correcteur orthographique désactivé sur la lettre, horloge figée au 10/12/2026 pour des captures reproductibles.

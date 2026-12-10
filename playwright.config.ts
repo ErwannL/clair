@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const chromiumPath = process.env.PW_CHROMIUM_PATH
-const port = process.env.PW_PORT ?? '4173'
+// Port configurable pour éviter qu'un serveur d'une autre session soit réutilisé par erreur.
+const port = Number(process.env.PW_PORT ?? 4173)
 
 export default defineConfig({
   testDir: './e2e',
@@ -21,10 +22,13 @@ export default defineConfig({
         launchOptions: chromiumPath ? { executablePath: chromiumPath } : {},
       },
     },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
+    // Réutiliser un serveur existant seulement sur demande explicite (PW_REUSE=1).
     reuseExistingServer: process.env.PW_REUSE === '1',
     timeout: 120_000,
   },

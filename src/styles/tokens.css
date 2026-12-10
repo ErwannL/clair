@@ -56,7 +56,7 @@
   --r-pill: 999px;
   --content: 1120px;
   --gutter: clamp(18px, 4vw, 32px);
-  --section-y: clamp(64px, 10vw, 120px);
+  --section-y: clamp(64px, 8vw, 112px);
 
   /* Typo */
   --font-display: 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;

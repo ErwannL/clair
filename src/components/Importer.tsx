@@ -34,7 +34,7 @@ export function Importer({ extractor, disabled = false, onText, onError, side, r
     setNotice(null)
     setProgress(0)
     try {
-      const extracted = await extractor.extract(file, setProgress)
+      const extracted = await extractor.extract(file, setProgress, setNotice)
       setText(extracted)
       onText(extracted)
     } catch (err) {
