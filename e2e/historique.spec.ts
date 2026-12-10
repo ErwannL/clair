@@ -52,7 +52,8 @@ test('téléchargement .ics depuis le résultat et depuis l’historique', async
   const c1 = await readFile((await d1.path()), 'utf8')
   expect(c1.startsWith('BEGIN:VCALENDAR')).toBe(true)
   expect(c1).toContain('DTSTART;VALUE=DATE:20270115')
-  expect(c1).toContain('TRIGGER:-P3D')
+  expect(c1).toContain('TRIGGER:-P2DT15H')
+  expect(c1).toContain('TRIGGER:-PT15H')
 
   const [d2] = await Promise.all([
     page.waitForEvent('download'),

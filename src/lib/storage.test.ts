@@ -118,3 +118,50 @@ describe('lecture, suppression, tri', () => {
     expect(c.autre).toBe(0)
   })
 })
+
+describe('dédoublonnage', () => {
+  it('une analyse identique remplace l’ancienne et met à jour analyseLe', () => {
+    const b = memory()
+    saveIfConsented(true, entry({ id: 'old', analyseLe: '2026-12-01', etapes: ['ancienne'] }), b)
+    saveIfConsented(true, entry({ id: 'new', analyseLe: '2026-12-10', etapes: ['nouvelle'] }), b)
+    const all = loadHistory(b)
+    expect(all).toHaveLength(1)
+    expect(all[0]).toMatchObject({ id: 'new', analyseLe: '2026-12-10', etapes: ['nouvelle'] })
+  })
+
+  it('l’entrée remplaçante passe en tête', () => {
+    const b = memory()
+    saveIfConsented(true, entry({ id: 'a', resume: 'A' }), b)
+    saveIfConsented(true, entry({ id: 'b', resume: 'B' }), b)
+    saveIfConsented(true, entry({ id: 'a2', resume: 'A', analyseLe: '2026-12-11' }), b)
+    expect(loadHistory(b).map((x) => x.id)).toEqual(['a2', 'b'])
+  })
+
+  it('une différence de catégorie, de date limite, de montant ou de résumé ajoute une entrée', () => {
+    const b = memory()
+    saveIfConsented(true, entry({ id: '1' }), b)
+    saveIfConsented(true, entry({ id: '2', categorie: 'bail' }), b)
+    saveIfConsented(true, entry({ id: '3', dateLimite: '2027-02-01' }), b)
+    saveIfConsented(true, entry({ id: '4', montant: 90 }), b)
+    saveIfConsented(true, entry({ id: '5', resume: 'autre résumé' }), b)
+    expect(loadHistory(b)).toHaveLength(5)
+  })
+
+  it('le même courrier analysé deux fois ne crée qu’une entrée (via entryFromExplanation)', () => {
+    const b = memory()
+    const e = explainRules(redact(FIXTURES[1]!.texte).text)
+    saveIfConsented(true, entryFromExplanation(e, new Date(2026, 11, 1)), b)
+    saveIfConsented(true, entryFromExplanation(e, new Date(2026, 11, 10)), b)
+    const all = loadHistory(b)
+    expect(all).toHaveLength(1)
+    expect(all[0]?.analyseLe).toBe('2026-12-10')
+  })
+
+  it('clearHistory vide tout, même sans stockage disponible', () => {
+    const b = memory()
+    saveIfConsented(true, entry({ id: '1' }), b)
+    clearHistory(b)
+    expect(loadHistory(b)).toEqual([])
+    expect(() => clearHistory(undefined)).not.toThrow()
+  })
+})

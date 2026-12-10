@@ -18,10 +18,10 @@ describe('numéro fiscal', () => {
     expect(types('3123456789012')).toEqual(['numero-fiscal'])
   })
   it('ignore 13 chiffres commençant par 9', () => {
-    expect(types('9123456789012')).toEqual([])
+    expect(types('9123456789012')).not.toContain('numero-fiscal')
   })
   it('ne masque pas un nombre de 14 chiffres', () => {
-    expect(types('12345678901234')).toEqual([])
+    expect(types('12345678901234')).not.toContain('numero-fiscal')
   })
 })
 
@@ -41,7 +41,7 @@ describe('sécurité sociale', () => {
     expect(types('190122B00412345')).toEqual(['securite-sociale'])
   })
   it('refuse un mois invalide (00)', () => {
-    expect(types('1 85 00 78 006 084 36')).toEqual([])
+    expect(types('1 85 00 78 006 084 36')).not.toContain('securite-sociale')
   })
 })
 
@@ -206,4 +206,113 @@ describe('téléphone fictif, code postal, identifiants, noms', () => {
       for (const p of f.personal) expect(out, p).not.toContain(p)
     })
   }
+})
+
+describe('noms sans civilité (lot 9)', () => {
+  const masked = (t: string) => redact(t).text
+  const cases: Array<[string, string]> = [
+    ['Le dossier de Jean Dupont est en cours.', 'Le dossier de [NOM MASQUÉ] est en cours.'],
+    ['Courrier adressé à Sophie MARTIN hier.', 'Courrier adressé à [NOM MASQUÉ] hier.'],
+    ['Votre conseiller Jean-Pierre Lefebvre vous répondra.', 'Votre conseiller [NOM MASQUÉ] vous répondra.'],
+    ['Merci de contacter Marie-Claire DUBOIS-LEROY demain.', 'Merci de contacter [NOM MASQUÉ] demain.'],
+    ['Signé Hélène Moreau, directrice.', 'Signé [NOM MASQUÉ], directrice.'],
+    ['Signé Helene Moreau, directrice.', 'Signé [NOM MASQUÉ], directrice.'],
+    ['Le locataire Paul de La Fontaine doit payer.', 'Le locataire [NOM MASQUÉ] doit payer.'],
+    ['Votre voisin Luc Le Gall a écrit.', 'Votre voisin [NOM MASQUÉ] a écrit.'],
+    ['Le bailleur Pierre du Pont est informé.', 'Le bailleur [NOM MASQUÉ] est informé.'],
+    ['Titulaire du compte : Zoltan KOVACS.', 'Titulaire du compte : [NOM MASQUÉ].'],
+    ['DUPONT Jean a reçu ce courrier.', '[NOM MASQUÉ] a reçu ce courrier.'],
+    ['Pierre d’Arcy est cité.', '[NOM MASQUÉ] est cité.'],
+  ]
+  for (const [input, expected] of cases) {
+    it(`masque : ${input}`, () => {
+      expect(masked(input)).toBe(expected)
+    })
+  }
+})
+
+describe('identifiants sans libellé (lot 9)', () => {
+  it('masque une suite alphanumérique groupée', () => {
+    expect(redact('Votre code : 7A2B 993 1145 à conserver').text).toBe('Votre code : [IDENTIFIANT MASQUÉ] à conserver')
+  })
+  it('masque 11 chiffres collés', () => {
+    expect(types('12345678901')).toEqual(['identifiant'])
+  })
+  it('masque un identifiant alphanumérique sans espace', () => {
+    expect(types('Référence interne AB1234567C')).toEqual(['identifiant'])
+  })
+  it('ne masque pas un identifiant trop court ou avec trop peu de chiffres', () => {
+    expect(types('Code 1234567')).toEqual([])
+    expect(types('Code ABCD1234')).toEqual([])
+  })
+  it('ne touche pas aux montants', () => {
+    for (const t of ['Total 1 234,56 €', 'Somme : 12 345 678,90 €', 'Reste 12345678 euros', 'Montant 1.234.567,89 EUR']) {
+      expect(redact(t).findings, t).toEqual([])
+    }
+  })
+  it('ne touche pas aux dates ni aux années', () => {
+    for (const t of ['avant le 03.03.2027', 'le 03/03/2027', 'le 1er février 2027', 'en 2026 2027', 'le 10 12 2026']) {
+      expect(redact(t).findings, t).toEqual([])
+    }
+  })
+  it('ne touche pas aux numéros d’articles de loi', () => {
+    for (const t of ['article L. 262-46 du code', 'selon R.  123-4 du code', 'articles L 262 46', 'loi n° 2023-1234 du 5 mai']) {
+      expect(redact(t).findings, t).toEqual([])
+    }
+  })
+  it('laisse le code postal à la règle d’adresse', () => {
+    expect(types('75002 Paris')).toEqual(['adresse'])
+  })
+})
+
+describe('identifiants avec séparateurs internes', () => {
+  it.each([
+    ['Dossier suivi : 2023-456789-01 merci', 'Dossier suivi : [IDENTIFIANT MASQUÉ] merci'],
+    ['Pièce AB/2024/00123 jointe', 'Pièce [IDENTIFIANT MASQUÉ] jointe'],
+    ['Numéro 75.123.456.789 enregistré', 'Numéro [IDENTIFIANT MASQUÉ] enregistré'],
+    ['Code X-12345-Y-6789.', 'Code [IDENTIFIANT MASQUÉ].'],
+    ['Total 12345678', 'Total [IDENTIFIANT MASQUÉ]'],
+  ])('masque %j', (input, expected) => {
+    expect(redact(input).text).toBe(expected)
+  })
+
+  it.each([
+    '03/03/2027', '2027-03-03', '03.03.2027', '03-03-27', '03/03/27', '2027/03/03',
+    'à 12:30 et 12h30', '1.234,56 €', '12.345.678,90', 'L. 262-46', 'R.123-4', 'R.123-45-678', 'L.262-46-12',
+    'loi n° 2023-1234', 'décret n° 2019-1234', 'article L. 262-46', 'Montant 1.234.567,89 EUR',
+  ])('ne touche pas : %s', (t) => {
+    expect(redact(t).findings, t).toEqual([])
+  })
+
+  it('un téléphone reste classé téléphone', () => {
+    expect(types('01-23-45-67-89')).toEqual(['telephone'])
+    expect(types('01.23.45.67.89')).toEqual(['telephone'])
+  })
+})
+
+describe('faux positifs « Prénom Nom » (lot 9)', () => {
+  for (const t of [
+    'Service Contentieux',
+    'Pôle Emploi',
+    'Direction Régionale',
+    'Objet Rappel',
+    'Madame Monsieur',
+    'Caisse Primaire',
+    'Mairie de Paris',
+    'Paris, le 5 mars 2027',
+    'Les services de la Direction Générale vous répondent.',
+  ]) {
+    it(`ne masque pas : ${t}`, () => {
+      expect(redact(t).text).toBe(t)
+    })
+  }
+  it('masque en revanche une ligne destinataire au prénom connu', () => {
+    expect(redact('Camille Exemple\nsuite').text).toBe('[NOM MASQUÉ]\nsuite')
+  })
+  it('masque une ligne destinataire dont le second mot est en capitales', () => {
+    expect(redact('Zoltan KOVACS\nsuite').text).toBe('[NOM MASQUÉ]\nsuite')
+  })
+  it('ne masque pas une ligne « Mot Mot » sans prénom connu ni capitales', () => {
+    expect(redact('Bureau Central\nsuite').text).toBe('Bureau Central\nsuite')
+  })
 })

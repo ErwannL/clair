@@ -98,7 +98,7 @@ export function icsFilename(categorie: Categorie, dateLimiteIso: string): string
   return `rappel-clair-${categorie}-${dateLimiteIso}.ics`
 }
 
-/** Génère un fichier iCalendar (RFC 5545) : un événement « journée entière » avec deux alarmes. */
+/** Génère un fichier iCalendar (RFC 5545) : un événement « journée entière » avec deux alarmes à 9 h (heure locale) : 3 jours et 1 jour avant. */
 export function buildIcs({ categorie, dateLimiteIso, etapes, now = new Date(), uid = newUid() }: IcsInput): string {
   const { y, m, d } = parseIso(dateLimiteIso)
   const alarm = (trigger: string) => [
@@ -121,8 +121,9 @@ export function buildIcs({ categorie, dateLimiteIso, etapes, now = new Date(), u
     `SUMMARY:${escapeText(icsSummary(categorie))}`,
     `DESCRIPTION:${escapeText(icsDescription(etapes))}`,
     'TRANSP:TRANSPARENT',
-    ...alarm('-P3D'),
-    ...alarm('-P1D'),
+    // Début de journée de l'événement tout-jour = 0 h : -P2DT15H = 9 h trois jours avant, -PT15H = 9 h la veille.
+    ...alarm('-P2DT15H'),
+    ...alarm('-PT15H'),
     'END:VEVENT',
     'END:VCALENDAR',
   ]
