@@ -89,3 +89,15 @@ label.spaced { margin-top: 1rem; }
 .footer-nav { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
 .footer-nav a, .legal a { color: #1e3a8a; padding: 0.5rem 0; display: inline-block; }
 .legal h1 { margin-top: 1rem; }
+.badge {
+  display: inline-block; padding: 0.1rem 0.6rem; border: 1px solid; border-radius: 999px;
+  font-weight: 700; font-size: 0.9rem;
+}
+.history { margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+.filters { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+button.chip { margin-top: 0; padding: 0.4rem 0.8rem; }
+button.chip[aria-pressed='true'] { background: var(--accent); color: #fff; }
+.history-list { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.history-item { border: 2px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; }
+.history-item p { margin: 0.4rem 0; }
+.deadline button { margin-top: 0.5rem; }

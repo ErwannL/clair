@@ -27,17 +27,27 @@ function Confidentialite() {
         texte à un serveur, et ne conserve aucun document : tout disparaît quand vous fermez ou rechargez la page,
         ou quand vous utilisez « Effacer tout ».
       </p>
+      <h2>Historique local (optionnel)</h2>
+      <p>
+        Si, et seulement si, vous cochez « Garder cette analyse dans l’historique de ce navigateur », un
+        résumé de l’analyse est enregistré dans le stockage local (localStorage) de ce navigateur, sur cet appareil :
+        catégorie, expéditeur générique, résumé, date limite, montant, étapes à suivre et date d’analyse. Le texte de
+        votre courrier (brut ou masqué) et la liste des données masquées ne sont jamais enregistrés, et rien n’est
+        envoyé à un serveur. Vous pouvez supprimer une entrée ou tout l’historique à tout moment depuis la section
+        « Historique » ; « Effacer tout » ne le supprime pas. Vider les données du site dans votre navigateur
+        l’efface aussi.
+      </p>
       <h2>Reconnaissance de texte (OCR)</h2>
       <p>
         Pour lire une photo, le moteur d’OCR et son dictionnaire de langue sont téléchargés depuis un CDN public
         (jsDelivr). Seuls ces fichiers sont téléchargés ; votre image reste sur votre appareil.
       </p>
       <h2>Cookies et traceurs</h2>
-      <p>CLAIR n’utilise ni cookies ni traceurs. Par défaut, rien n’est écrit dans le stockage de votre navigateur.</p>
+      <p>CLAIR n’utilise ni cookies ni traceurs. Par défaut, rien n’est écrit dans le stockage de votre navigateur ; seul l’historique, sur votre consentement, y est enregistré.</p>
       <h2>Vos droits (RGPD)</h2>
       <p>
         Vous disposez des droits d’accès, de rectification, d’effacement, d’opposition, de limitation et de
-        portabilité. CLAIR ne conservant pas vos données, il n’y a rien à exporter ou à supprimer côté serveur.
+        portabilité. CLAIR ne conservant pas vos données côté serveur, il n’y a rien à exporter ou à supprimer chez nous ; l’historique local se supprime depuis l’application.
         Contact : {TODO}. Vous pouvez aussi saisir la{' '}
         <a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer">CNIL</a>.
       </p>

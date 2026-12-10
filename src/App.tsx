@@ -8,6 +8,10 @@ import { redact, type Finding } from './lib/redact'
 import { useRoute } from './lib/router'
 import { ResponseEditor } from './components/ResponseEditor'
 import { LegalPage } from './pages/Legal'
+import { History } from './components/History'
+import {
+  clearHistory, deleteEntry, entryFromExplanation, loadHistory, saveIfConsented, type HistoryEntry,
+} from './lib/storage'
 
 interface Result {
   maskedText: string
@@ -27,6 +31,7 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
   const [busy, setBusy] = useState(false)
   const [consent, setConsent] = useState(false)
   const [resetCount, setResetCount] = useState(0)
+  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory())
   const route = useRoute()
   const resultRef = useRef<HTMLDivElement>(null)
 
@@ -38,6 +43,8 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
       const { text: maskedText, findings } = redact(raw)
       const explanation = await explainer.explain(maskedText)
       setResult({ maskedText, findings, explanation })
+      // Seule une entrée dérivée de l'explication (jamais le texte ni les findings) peut être stockée.
+      if (saveIfConsented(consent, entryFromExplanation(explanation, now))) setHistory(loadHistory())
       setTimeout(() => {
         const el = resultRef.current
         if (!el) return
@@ -104,8 +111,15 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             Garder cette analyse dans l’historique de ce navigateur
           </label>
-          <p className="hint">Décoché par défaut : rien n’est conservé.</p>
+          <p className="hint">
+            Décoché par défaut : rien n’est conservé. Cochez la case avant de lancer l’analyse. Seuls le résumé, la
+            catégorie, la date limite, le montant et les étapes sont gardés, jamais le texte du courrier.
+          </p>
           <button type="button" className="secondary" onClick={clearAll}>Effacer tout</button>
+          <p className="hint">
+            « Effacer tout » vide le texte, le résultat et la réponse à l’écran. Il ne supprime pas l’historique :
+            utilisez « Supprimer » ou « Tout supprimer l’historique » dans la section Historique.
+          </p>
         </div>
 
         {error && (
@@ -125,6 +139,13 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
           )}
           {result && <ResponseEditor key={`${resetCount}-${result.maskedText}`} explanation={result.explanation} now={now} />}
         </div>
+
+        <History
+          entries={history}
+          now={now}
+          onDelete={(id) => setHistory(deleteEntry(id))}
+          onClear={() => { clearHistory(); setHistory([]) }}
+        />
       </main>
       {footer}
     </>

@@ -1,16 +1,9 @@
 import type { Explanation } from '../lib/explain'
 import { TYPE_LABELS, type Finding } from '../lib/redact'
+import { downloadFile } from '../lib/download'
+import { buildIcs, icsFilename } from '../lib/ics'
+import { CategoryBadge } from './CategoryBadge'
 import { Disclaimer } from './Disclaimer'
-
-const CATEGORIES: Record<Explanation['categorie'], string> = {
-  caf: 'CAF',
-  impots: 'Impôts',
-  urssaf: 'URSSAF',
-  assurance: 'Assurance',
-  bail: 'Bail',
-  amende: 'Amende',
-  autre: 'Autre',
-}
 
 export function daysUntil(iso: string, now: Date): number {
   const [y, m, d] = iso.split('-').map(Number)
@@ -48,7 +41,7 @@ export function ResultView({ explanation: e, maskedText, findings, now = new Dat
       <Disclaimer variant="resultat" />
 
       <p className="meta">
-        Type de courrier : <strong>{CATEGORIES[e.categorie]}</strong> · Confiance : <strong>{e.confiance}</strong>
+        Type de courrier : <CategoryBadge categorie={e.categorie} /> · Confiance : <strong>{e.confiance}</strong>
       </p>
       {e.confiance === 'basse' && (
         <p className="warning">
@@ -76,6 +69,17 @@ export function ResultView({ explanation: e, maskedText, findings, now = new Dat
               <p className="big">{formatDate(e.dateLimite.iso)}</p>
               <p><strong>{remaining(days)}</strong></p>
               <p className="hint">Extrait du courrier : « {e.dateLimite.source} »</p>
+              <button
+                type="button" className="secondary"
+                onClick={() => {
+                  if (!e.dateLimite) return
+                  downloadFile(icsFilename(e.categorie, e.dateLimite.iso), buildIcs({
+                    categorie: e.categorie, dateLimiteIso: e.dateLimite.iso, etapes: e.etapes, now,
+                  }), 'text/calendar;charset=utf-8')
+                }}
+              >
+                Ajouter un rappel à mon agenda (.ics)
+              </button>
             </>
           ) : (
             <p>Aucune date limite n’a été repérée. Relisez le courrier pour être sûr.</p>

@@ -118,6 +118,42 @@ test('démo bureau : parcours complet', async ({ page }) => {
   await pause(page, 2000)
   await shot(page, '17-apres-effacer-tout')
 
+  // Historique avec consentement + rappel .ics (captures numérotées à la suite des mobiles : 20 à 23).
+  await page.getByLabel('Garder cette analyse dans l’historique de ce navigateur').check()
+  for (const id of ['bail', 'caf', 'amende']) {
+    await page.getByLabel('Exemple fictif').selectOption(id)
+    await page.getByRole('button', { name: 'Essayer avec un exemple fictif' }).click()
+    await expect(page.getByTestId('carte-date')).toBeVisible()
+    await pause(page, 600)
+  }
+  const histo = page.getByTestId('historique')
+  await expect(histo.getByTestId('entree-historique')).toHaveCount(3)
+  await histo.scrollIntoViewIfNeeded()
+  await pause(page, 1800)
+  await shot(page, '20-historique')
+
+  await histo.getByRole('button', { name: 'CAF (1)' }).click()
+  await expect(histo.getByTestId('entree-historique')).toHaveCount(1)
+  await pause(page, 1800)
+  await shot(page, '21-historique-filtre-caf')
+  await histo.getByRole('button', { name: 'Toutes (3)' }).click()
+
+  const carteDate = page.getByTestId('carte-date')
+  await carteDate.scrollIntoViewIfNeeded()
+  const [ics] = await Promise.all([
+    page.waitForEvent('download'),
+    carteDate.getByRole('button', { name: 'Ajouter un rappel à mon agenda (.ics)' }).click(),
+  ])
+  expect(ics.suggestedFilename()).toMatch(/^rappel-clair-amende-2027-01-20\.ics$/)
+  await pause(page, 1800)
+  await shot(page, '22-rappel-ics')
+
+  await histo.getByRole('button', { name: /^Supprimer/ }).first().click()
+  await expect(histo.getByTestId('entree-historique')).toHaveCount(2)
+  await histo.scrollIntoViewIfNeeded()
+  await pause(page, 1800)
+  await shot(page, '23-historique-apres-suppression')
+
   // Fermer la page pour finaliser la vidéo, puis la copier.
   const video = page.video()
   await page.close()

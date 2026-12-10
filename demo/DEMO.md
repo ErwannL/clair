@@ -30,7 +30,8 @@ manuellement (« Run workflow »). Ouvrir l'exécution, section Artifacts, tél�
 
 Accueil vide, texte collé, résultat, les 6 exemples fictifs, modèle de réponse (avec édition
 d'une ligne), erreurs d'import (.txt, fichier de plus de 10 Mo), 3 pages légales, « Effacer
-tout », puis accueil et résultat sur mobile (iPhone 13, 390×844).
+tout », puis accueil et résultat sur mobile (iPhone 13, 390×844), puis (bureau) historique avec
+consentement, filtre par catégorie, rappel .ics et suppression d'une entrée.
 
 ## Captures
 
@@ -45,7 +46,9 @@ tout », puis accueil et résultat sur mobile (iPhone 13, 390×844).
 | Erreur : fichier > 10 Mo<br>![](screenshots/13-erreur-fichier-trop-gros.png) | Mentions légales<br>![](screenshots/14-page-mentions-legales.png) |
 | Confidentialité<br>![](screenshots/15-page-confidentialite.png) | CGU<br>![](screenshots/16-page-cgu.png) |
 | Après « Effacer tout »<br>![](screenshots/17-apres-effacer-tout.png) | Mobile : accueil<br>![](screenshots/18-mobile-accueil.png) |
-| Mobile : résultat<br>![](screenshots/19-mobile-resultat.png) | |
+| Mobile : résultat<br>![](screenshots/19-mobile-resultat.png) | Historique (3 entrées)<br>![](screenshots/20-historique.png) |
+| Historique filtré (CAF)<br>![](screenshots/21-historique-filtre-caf.png) | Rappel .ics (carte Date limite)<br>![](screenshots/22-rappel-ics.png) |
+| Historique après suppression<br>![](screenshots/23-historique-apres-suppression.png) | |
 
 ## Ce qui ne marche pas encore
 
@@ -59,9 +62,11 @@ Limites connues du produit :
   photo.
 - **PDF scannés** (sans couche texte) non OCRisés : un message d'erreur est affiché.
 - **Dates relatives limitées** : seuls les formats de date français explicites sont reconnus.
-- **Historique et rappel .ics non implémentés** (P1).
-- **Case de consentement non branchée** : « Garder cette analyse dans l'historique » ne
-  déclenche aucun stockage réel.
+- **Historique local limité** : stocké dans le navigateur (localStorage) uniquement, sans
+  synchronisation entre appareils ; la case doit être cochée avant l'analyse ; 100 entrées au maximum ;
+  il disparaît si l'on vide les données du site.
+- **Rappel .ics** : un événement journée entière avec alarmes à 3 jours et 1 jour ; non testé
+  dans les vrais clients agenda (Google, Apple, Outlook), seulement sur le format du fichier.
 - **Mentions légales** : éditeur, directeur de publication, hébergeur et contact RGPD sont
   `[À COMPLÉTER]` (décision humaine).
 - **Non déployé publiquement** : l'application ne tourne qu'en local ou en CI.
