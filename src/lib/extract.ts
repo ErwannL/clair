@@ -2,7 +2,7 @@
  * Extraction de texte d'un fichier (PDF ou image), 100 % dans le navigateur.
  * Le contenu du fichier n'est jamais envoyé à un serveur.
  */
-import { isScannedPdf, MAX_OCR_PAGES, noticeTooManyPages, renderScale } from './pdf-scan'
+import { MAX_OCR_PAGES, noticeTooManyPages, planOcr, renderScale } from './pdf-scan'
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 Mo
 
@@ -68,16 +68,14 @@ export interface PdfTextResult {
 }
 
 export interface PdfOcrResult {
-  text: string
-  /** Nombre de pages réellement lues. */
-  pagesRead: number
-  numPages: number
+  /** Texte reconnu, une entrée par page demandée (même ordre que `pageIndices`). */
+  texts: string[]
 }
 
 export interface ExtractBackends {
   pdfText(file: File, onProgress: ProgressCallback): Promise<PdfTextResult>
-  /** Rend les `maxPages` premières pages en canvas puis les passe à l'OCR. */
-  pdfOcr(file: File, maxPages: number, onProgress: ProgressCallback): Promise<PdfOcrResult>
+  /** Rend les pages demandées (index 0-based) en canvas puis les passe à l'OCR. */
+  pdfOcr(file: File, pageIndices: number[], onProgress: ProgressCallback): Promise<PdfOcrResult>
   ocr(file: File, onProgress: ProgressCallback): Promise<string>
 }
 
@@ -109,16 +107,16 @@ export const defaultBackends: ExtractBackends = {
     }
   },
 
-  async pdfOcr(file, maxPages, onProgress) {
+  async pdfOcr(file, pageIndices, onProgress) {
     const { createOcrEngine } = await import('./ocr')
     const doc = await loadPdf(file)
-    const count = Math.min(doc.numPages, maxPages)
+    const count = pageIndices.length
     const texts: string[] = []
     try {
       const engine = await createOcrEngine()
       try {
         for (let i = 1; i <= count; i++) {
-          const page = await doc.getPage(i)
+          const page = await doc.getPage((pageIndices[i - 1] ?? 0) + 1)
           const base = page.getViewport({ scale: 1 })
           const viewport = page.getViewport({ scale: renderScale(base.width, base.height) })
           const canvas = document.createElement('canvas')
@@ -136,7 +134,7 @@ export const defaultBackends: ExtractBackends = {
     } finally {
       await doc.loadingTask.destroy()
     }
-    return { text: texts.join('\n\n'), pagesRead: count, numPages: doc.numPages }
+    return { texts }
   },
 
   async ocr(file, onProgress) {
@@ -168,22 +166,26 @@ export function createExtractor(backends: ExtractBackends = defaultBackends): Te
         } catch {
           throw new ExtractError('pdf-failed')
         }
-        if (isScannedPdf(probe.pages, probe.numPages)) {
-          // Pas de couche texte exploitable : OCR page par page (5 pages max).
-          if (probe.numPages > MAX_OCR_PAGES) onNotice(noticeTooManyPages(probe.numPages))
+        // Page par page : OCR si la couche texte de CETTE page est quasi vide (5 pages OCRisées max).
+        const plan = planOcr(probe.pages, MAX_OCR_PAGES)
+        const pages = [...probe.pages]
+        if (plan.indices.length > 0) {
+          if (plan.total > MAX_OCR_PAGES) onNotice(noticeTooManyPages(plan.total))
           try {
-            const res = await backends.pdfOcr(file, MAX_OCR_PAGES, (p) =>
+            const res = await backends.pdfOcr(file, plan.indices, (p) =>
               onProgress(PROBE_SHARE + p * (1 - PROBE_SHARE)),
             )
-            text = res.text
+            plan.indices.forEach((pageIndex, k) => {
+              pages[pageIndex] = res.texts[k] ?? ''
+            })
           } catch {
             throw new ExtractError('ocr-failed')
           }
-          if (text.trim().length === 0) throw new ExtractError('empty')
         } else {
-          text = probe.pages.join('\n')
           onProgress(1)
         }
+        text = pages.join('\n\n')
+        if (text.trim().length === 0) throw new ExtractError('empty')
       } else {
         try {
           text = await backends.ocr(file, onProgress)

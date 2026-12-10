@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createExtractor, detectKind, ExtractError, MAX_FILE_SIZE, type ExtractBackends } from './extract'
-import { isScannedPdf, MAX_OCR_PAGES, MAX_RENDER_SIDE, MIN_CHARS_PER_PAGE, renderScale } from './pdf-scan'
+import { MAX_RENDER_SIDE, MIN_CHARS_PER_PAGE, pageNeedsOcr, planOcr, renderScale } from './pdf-scan'
 
 const TEXTE_LONG = 'Texte du PDF avec largement assez de caractères pour une page.'
 
 function backends(over: Partial<ExtractBackends> = {}): ExtractBackends {
   return {
     pdfText: vi.fn().mockResolvedValue({ pages: [TEXTE_LONG], numPages: 1 }),
-    pdfOcr: vi.fn().mockResolvedValue({ text: 'Texte OCR du scan', pagesRead: 1, numPages: 1 }),
+    pdfOcr: vi.fn().mockResolvedValue({ texts: ['Texte OCR du scan'] }),
     ocr: vi.fn().mockResolvedValue('Texte OCR'),
     ...over,
   }
@@ -79,12 +79,12 @@ describe('PDF scanné', () => {
   it('sans couche texte : bascule sur l’OCR des pages', async () => {
     const b = backends({ pdfText: scan() })
     expect(await createExtractor(b).extract(file('a.pdf', 'application/pdf'))).toBe('Texte OCR du scan')
-    expect(b.pdfOcr).toHaveBeenCalledWith(expect.anything(), MAX_OCR_PAGES, expect.any(Function))
+    expect(b.pdfOcr).toHaveBeenCalledWith(expect.anything(), [0], expect.any(Function))
   })
   it('OCR sans résultat : erreur « empty »', async () => {
     const b = backends({
       pdfText: scan(),
-      pdfOcr: vi.fn().mockResolvedValue({ text: ' ', pagesRead: 1, numPages: 1 }),
+      pdfOcr: vi.fn().mockResolvedValue({ texts: [' '] }),
     })
     expect(await code(createExtractor(b).extract(file('a.pdf', 'application/pdf')))).toBe('empty')
   })
@@ -93,11 +93,15 @@ describe('PDF scanné', () => {
     expect(await code(createExtractor(b).extract(file('a.pdf', 'application/pdf')))).toBe('ocr-failed')
   })
   it('plus de 5 pages : prévient que seules 5 pages sont lues', async () => {
-    const b = backends({ pdfText: scan(8) })
+    const b = backends({
+      pdfText: scan(8),
+      pdfOcr: vi.fn().mockResolvedValue({ texts: ['a', 'b', 'c', 'd', 'e'] }),
+    })
     const onNotice = vi.fn()
     await createExtractor(b).extract(file('a.pdf', 'application/pdf'), undefined, onNotice)
     expect(onNotice).toHaveBeenCalledTimes(1)
     expect(onNotice.mock.calls[0]?.[0]).toMatch(/8 pages.*5 premières/)
+    expect(b.pdfOcr).toHaveBeenCalledWith(expect.anything(), [0, 1, 2, 3, 4], expect.any(Function))
   })
   it('5 pages ou moins : pas d’avertissement', async () => {
     const b = backends({ pdfText: scan(5) })
@@ -121,7 +125,7 @@ describe('PDF scanné', () => {
       pdfOcr: vi.fn(async (_f, _m, p) => {
         p(0.5)
         p(1)
-        return { text: 'ok', pagesRead: 1, numPages: 1 }
+        return { texts: ['ok'] }
       }),
     })
     const seen: number[] = []
@@ -131,21 +135,49 @@ describe('PDF scanné', () => {
   })
 })
 
-describe('isScannedPdf', () => {
-  it('texte abondant : pas un scan', () => {
-    expect(isScannedPdf([TEXTE_LONG, TEXTE_LONG], 2)).toBe(false)
+describe('PDF mixte (page par page)', () => {
+  const mixte = (pages: string[]) => vi.fn().mockResolvedValue({ pages, numPages: pages.length })
+
+  it('OCRise uniquement les pages sans texte et assemble dans l’ordre', async () => {
+    const b = backends({
+      pdfText: mixte([TEXTE_LONG, '', TEXTE_LONG + ' bis', '3']),
+      pdfOcr: vi.fn().mockResolvedValue({ texts: ['Scan page 2', 'Scan page 4'] }),
+    })
+    const out = await createExtractor(b).extract(file('a.pdf', 'application/pdf'))
+    expect(b.pdfOcr).toHaveBeenCalledWith(expect.anything(), [1, 3], expect.any(Function))
+    expect(out).toBe([TEXTE_LONG, 'Scan page 2', TEXTE_LONG + ' bis', 'Scan page 4'].join('\n\n'))
   })
-  it('aucune couche texte : scan', () => {
-    expect(isScannedPdf(['', ' \n '], 2)).toBe(true)
-    expect(isScannedPdf([], 0)).toBe(true)
+  it('la limite de 5 s’applique aux pages à OCRiser, pas au total : pas d’avertissement', async () => {
+    const pages = [TEXTE_LONG, TEXTE_LONG, '', TEXTE_LONG, '', TEXTE_LONG, '', TEXTE_LONG, '', '']
+    const b = backends({ pdfText: mixte(pages), pdfOcr: vi.fn().mockResolvedValue({ texts: ['a', 'b', 'c', 'd', 'e'] }) })
+    const onNotice = vi.fn()
+    await createExtractor(b).extract(file('a.pdf', 'application/pdf'), undefined, onNotice)
+    expect(b.pdfOcr).toHaveBeenCalledWith(expect.anything(), [2, 4, 6, 8, 9], expect.any(Function))
+    expect(onNotice).not.toHaveBeenCalled()
   })
-  it('très peu de caractères par page (numéros de page, filigrane) : scan', () => {
-    expect(isScannedPdf(['1', '2', '3'], 3)).toBe(true)
+  it('plus de 5 pages à OCRiser : avertissement, et le texte des autres pages est conservé', async () => {
+    const pages = [TEXTE_LONG, '', '', '', '', '', '', TEXTE_LONG]
+    const b = backends({ pdfText: mixte(pages), pdfOcr: vi.fn().mockResolvedValue({ texts: ['1', '2', '3', '4', '5'] }) })
+    const onNotice = vi.fn()
+    const out = await createExtractor(b).extract(file('a.pdf', 'application/pdf'), undefined, onNotice)
+    expect(onNotice.mock.calls[0]?.[0]).toMatch(/6 pages.*5 premières/)
+    expect(b.pdfOcr).toHaveBeenCalledWith(expect.anything(), [1, 2, 3, 4, 5], expect.any(Function))
+    expect(out.startsWith(TEXTE_LONG)).toBe(true)
+    expect(out.endsWith(TEXTE_LONG)).toBe(true)
   })
-  it('seuil moyen par page, espaces ignorés', () => {
-    expect(isScannedPdf(['a'.repeat(MIN_CHARS_PER_PAGE)], 1)).toBe(false)
-    expect(isScannedPdf(['a'.repeat(MIN_CHARS_PER_PAGE - 1)], 1)).toBe(true)
-    expect(isScannedPdf([' '.repeat(500) + 'abc'], 1)).toBe(true)
+})
+
+describe('pageNeedsOcr / planOcr', () => {
+  it('seuil par page, espaces ignorés', () => {
+    expect(pageNeedsOcr('a'.repeat(MIN_CHARS_PER_PAGE))).toBe(false)
+    expect(pageNeedsOcr('a'.repeat(MIN_CHARS_PER_PAGE - 1))).toBe(true)
+    expect(pageNeedsOcr(' '.repeat(500) + 'abc')).toBe(true)
+    expect(pageNeedsOcr('')).toBe(true)
+  })
+  it('planOcr : indices limités et total', () => {
+    expect(planOcr([TEXTE_LONG, '', '1'], 5)).toEqual({ indices: [1, 2], total: 2 })
+    expect(planOcr(['', '', ''], 2)).toEqual({ indices: [0, 1], total: 3 })
+    expect(planOcr([], 5)).toEqual({ indices: [], total: 0 })
   })
 })
 
