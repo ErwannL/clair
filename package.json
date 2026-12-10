@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "demo": "playwright test -c demo/playwright.config.ts --trace off"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438",
