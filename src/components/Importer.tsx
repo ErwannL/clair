@@ -13,6 +13,7 @@ interface Props {
 export function Importer({ extractor, disabled = false, onText, onError }: Props) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [dragging, setDragging] = useState(false)
   const [example, setExample] = useState(FIXTURES[0]?.id ?? '')
@@ -22,9 +23,10 @@ export function Importer({ extractor, disabled = false, onText, onError }: Props
 
   async function handleFile(file: File) {
     setError(null)
+    setNotice(null)
     setProgress(0)
     try {
-      const extracted = await extractor.extract(file, setProgress)
+      const extracted = await extractor.extract(file, setProgress, setNotice)
       setText(extracted)
       onText(extracted)
     } catch (err) {
@@ -99,6 +101,12 @@ export function Importer({ extractor, disabled = false, onText, onError }: Props
             {Math.round(progress * 100)} %
           </progress>
         </div>
+      )}
+
+      {notice && (
+        <p role="status" className="hint" data-testid="notice-import">
+          {notice}
+        </p>
       )}
 
       {error && (
