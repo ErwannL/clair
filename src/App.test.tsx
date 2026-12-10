@@ -84,3 +84,28 @@ describe('App', () => {
     expect(screen.queryByTestId('carte-date')).not.toBeInTheDocument()
   })
 })
+
+describe('App : consentement, effacement, pages légales', () => {
+  it('case décochée par défaut ; Effacer tout vide texte, résultat et réponse ; rien en localStorage', async () => {
+    const user = userEvent.setup()
+    localStorage.clear()
+    render(<App now={NOW} />)
+    expect(screen.getByLabelText('Garder cette analyse dans l’historique de ce navigateur')).not.toBeChecked()
+    await user.selectOptions(screen.getByLabelText('Exemple fictif'), 'caf')
+    await user.click(screen.getByRole('button', { name: 'Essayer avec un exemple fictif' }))
+    expect(await screen.findByLabelText('Votre lettre (modifiable)')).toBeInTheDocument()
+    expect(localStorage.length).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Effacer tout' }))
+    expect(screen.queryByLabelText('Votre lettre (modifiable)')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('carte-date')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Collez le texte de votre courrier')).toHaveValue('')
+  })
+
+  it('pages légales via le hash', () => {
+    window.location.hash = '#/cgu'
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: /Conditions générales/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mentions légales' })).toHaveAttribute('href', '#/mentions-legales')
+    window.location.hash = ''
+  })
+})

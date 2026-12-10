@@ -48,3 +48,9 @@ Tout reste dans le navigateur : aucun appel réseau n'est fait avec le contenu d
 - **Exemples fictifs** : `src/fixtures/` (6 courriers, un par catégorie), chargés via « Essayer avec un exemple fictif ».
 
 Limites connues : détection heuristique (relire le texte masqué) ; l'OCR charge ses fichiers de langue et son moteur WASM depuis le CDN par défaut de tesseract.js (le contenu de l'image ne quitte pas le navigateur) ; PDF scannés non OCRisés automatiquement ; seuls les formats de date français sont reconnus.
+
+## Réponse, pages légales et consentement (lot 3)
+
+- **Modèles de réponse** (`src/lib/templates/`, `src/components/ResponseEditor.tsx`) : `generateResponse(explanation, type, now)` produit une lettre française formelle selon la catégorie et le type (envoi de pièces, délai de paiement, contestation, explications ; amende : requête en exonération ; bail : réponse au propriétaire). Seuls la catégorie, la date limite et la valeur du montant sont repris ; les champs sensibles restent des `[Votre nom]`, `[Votre adresse]`, `[Référence du dossier]`… à compléter. Aucune donnée du texte masqué n'est réinjectée. L'éditeur conserve les modifications ; changer de type après édition demande confirmation. Boutons Copier et Télécharger (.txt).
+- **Pages légales** : routage par hash maison (`src/lib/router.ts`) : `#/`, `#/mentions-legales`, `#/confidentialite`, `#/cgu`, liens dans le pied de page. Les champs éditeur, directeur de publication, hébergeur et contact RGPD sont `[À COMPLÉTER]` (décision humaine en attente).
+- **Non-conservation** : par défaut rien n'est stocké (ni localStorage, ni IndexedDB). La case « Garder cette analyse dans l'historique » (décochée) n'alimente qu'un état ; `saveIfConsented(consent, item)` (`src/lib/storage.ts`) ne fait rien si `consent` est faux. L'historique réel est prévu en P1. « Effacer tout » vide texte, résultat et réponse.

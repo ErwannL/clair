@@ -5,6 +5,9 @@ import { ResultView } from './components/ResultView'
 import { extractor as defaultExtractor, type TextExtractor } from './lib/extract'
 import { ruleExplainer, type Explainer, type Explanation } from './lib/explain'
 import { redact, type Finding } from './lib/redact'
+import { useRoute } from './lib/router'
+import { ResponseEditor } from './components/ResponseEditor'
+import { LegalPage } from './pages/Legal'
 
 interface Result {
   maskedText: string
@@ -22,6 +25,9 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [consent, setConsent] = useState(false)
+  const [resetCount, setResetCount] = useState(0)
+  const route = useRoute()
   const resultRef = useRef<HTMLDivElement>(null)
 
   async function analyse(raw: string) {
@@ -40,6 +46,32 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
     }
   }
 
+  function clearAll() {
+    setResult(null)
+    setError(null)
+    setResetCount((n) => n + 1)
+  }
+
+  const footer = (
+    <footer className="container footer">
+      <Disclaimer variant="pied" />
+      <nav aria-label="Informations légales" className="footer-nav">
+        <a href="#/mentions-legales">Mentions légales</a>
+        <a href="#/confidentialite">Confidentialité</a>
+        <a href="#/cgu">CGU</a>
+      </nav>
+    </footer>
+  )
+
+  if (route !== '/') {
+    return (
+      <>
+        <LegalPage route={route} />
+        {footer}
+      </>
+    )
+  }
+
   return (
     <>
       <main className="container">
@@ -51,7 +83,16 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
           </p>
         </header>
 
-        <Importer extractor={extractor} disabled={busy} onText={(t) => void analyse(t)} />
+        <Importer key={resetCount} extractor={extractor} disabled={busy} onText={(t) => void analyse(t)} />
+
+        <div className="privacy">
+          <label className="check">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            Garder cette analyse dans l’historique de ce navigateur
+          </label>
+          <p className="hint">Décoché par défaut : rien n’est conservé.</p>
+          <button type="button" className="secondary" onClick={clearAll}>Effacer tout</button>
+        </div>
 
         {error && (
           <p role="alert" className="error">
@@ -68,11 +109,10 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
               now={now}
             />
           )}
+          {result && <ResponseEditor key={`${resetCount}-${result.maskedText}`} explanation={result.explanation} now={now} />}
         </div>
       </main>
-      <footer className="container footer">
-        <Disclaimer variant="pied" />
-      </footer>
+      {footer}
     </>
   )
 }

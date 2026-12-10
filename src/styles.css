@@ -80,3 +80,12 @@ select { font: inherit; padding: 0.5rem; min-height: 44px; max-width: 100%; bord
   .cards { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+.privacy { margin: 1rem 0; }
+label.check { display: flex; gap: 0.5rem; align-items: center; font-weight: 600; }
+label.check input { width: 1.5rem; height: 1.5rem; }
+label.spaced { margin-top: 1rem; }
+.response textarea { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.footer-nav { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
+.footer-nav a, .legal a { color: #1e3a8a; padding: 0.5rem 0; display: inline-block; }
+.legal h1 { margin-top: 1rem; }
