@@ -265,6 +265,31 @@ describe('identifiants sans libellé (lot 9)', () => {
   })
 })
 
+describe('identifiants avec séparateurs internes', () => {
+  it.each([
+    ['Dossier suivi : 2023-456789-01 merci', 'Dossier suivi : [IDENTIFIANT MASQUÉ] merci'],
+    ['Pièce AB/2024/00123 jointe', 'Pièce [IDENTIFIANT MASQUÉ] jointe'],
+    ['Numéro 75.123.456.789 enregistré', 'Numéro [IDENTIFIANT MASQUÉ] enregistré'],
+    ['Code X-12345-Y-6789.', 'Code [IDENTIFIANT MASQUÉ].'],
+    ['Total 12345678', 'Total [IDENTIFIANT MASQUÉ]'],
+  ])('masque %j', (input, expected) => {
+    expect(redact(input).text).toBe(expected)
+  })
+
+  it.each([
+    '03/03/2027', '2027-03-03', '03.03.2027', '03-03-27', '03/03/27', '2027/03/03',
+    'à 12:30 et 12h30', '1.234,56 €', '12.345.678,90', 'L. 262-46', 'R.123-4', 'R.123-45-678', 'L.262-46-12',
+    'loi n° 2023-1234', 'décret n° 2019-1234', 'article L. 262-46', 'Montant 1.234.567,89 EUR',
+  ])('ne touche pas : %s', (t) => {
+    expect(redact(t).findings, t).toEqual([])
+  })
+
+  it('un téléphone reste classé téléphone', () => {
+    expect(types('01-23-45-67-89')).toEqual(['telephone'])
+    expect(types('01.23.45.67.89')).toEqual(['telephone'])
+  })
+})
+
 describe('faux positifs « Prénom Nom » (lot 9)', () => {
   for (const t of [
     'Service Contentieux',

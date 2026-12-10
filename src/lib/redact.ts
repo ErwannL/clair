@@ -187,8 +187,12 @@ const identifierDetector: Detector = (text) => {
 }
 
 // --- Identifiants sans libellé ---
+// Jetons alphanumériques reliés par - / . (sans espace) ou par un espace (jeton suivant contenant un chiffre).
 const UNLABELED_ID_RE =
-  /(?<![\p{L}\d]|\d[,.])(?=[\p{L}\d]*\d)[\p{L}\d]+(?: (?=[\p{L}\d]*\d)[\p{L}\d]+)*(?![\p{L}\d])(?![,.]\d)/gu
+  /(?<![\p{L}\d]|\d[,.])[\p{L}\d]+(?:[-/.][\p{L}\d]+| (?=[\p{L}\d]*\d)[\p{L}\d]+)*(?![\p{L}\d])(?![,.]\d)/gu
+const DATE_LIKE =
+  /^(?:\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2}|\d{4}[/.]\d{2}[/.]\d{2})$/
+const LEGAL_CODE = /^[LRD]\.?\d+(?:[-.]\d+)*$/
 const LEGAL_REF_BEFORE =
   /(?:\bart(?:icles?|\.)?|\bloi|\bd[ée]cret|\bordonnance|\balin[ée]a)[ \t]*(?:n[°º]?[ \t]*)?[LRD]?[ \t.]*$/iu
 const CURRENCY_AFTER = /^[ \t]*(?:€|eur\b|euros?\b)/iu
@@ -196,10 +200,17 @@ const CURRENCY_AFTER = /^[ \t]*(?:€|eur\b|euros?\b)/iu
 const unlabeledIdDetector: Detector = (text) => {
   const spans: Span[] = []
   for (const m of text.matchAll(UNLABELED_ID_RE)) {
-    const raw = m[0]
-    const start = m.index ?? 0
+    let raw = m[0]
+    let start = m.index ?? 0
+    // un mot isolé sans chiffre avant un espace n'appartient pas à l'identifiant (« Total 12345678 »)
+    while (raw.includes(' ') && !/\d/.test(raw.slice(0, raw.indexOf(' ')))) {
+      const cut = raw.indexOf(' ') + 1
+      raw = raw.slice(cut)
+      start += cut
+    }
     const end = start + raw.length
-    const compact = raw.replace(/ /g, '')
+    const compact = raw.replace(/[ ./-]/g, '')
+    if (DATE_LIKE.test(raw) || LEGAL_CODE.test(raw)) continue
     if (compact.length < 8) continue
     if ((compact.match(/\d/g) ?? []).length < 5) continue
     // années seules (« 2026 2027 ») ou date écrite avec des espaces (« 10 12 2026 »)

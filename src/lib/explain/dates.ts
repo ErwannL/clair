@@ -33,7 +33,7 @@ export interface FoundDate {
 
 // Formats : 03/03/2027, 03.03.2027, 03-03-2027, 2027-03-03, « 3 mars 2027 », « 1er février 2027 ».
 const DATE_RE = new RegExp(
-  `(?<![\\d.,/-])(?:(\\d{1,2})([/.-])(\\d{1,2})\\2(\\d{4})|(\\d{4})-(\\d{2})-(\\d{2})|(\\d{1,2})(?:er|ier)? +(${Object.keys(MONTHS).join('|')}) +(\\d{4}))(?![\\d]|[/-]\\d)`,
+  `(?<![\\d.,/-])(?:(\\d{1,2})([/.-])(\\d{1,2})\\2(\\d{4}|\\d{2})|(\\d{4})-(\\d{2})-(\\d{2})|(\\d{1,2})(?:er|ier)? +(${Object.keys(MONTHS).join('|')}) +(\\d{4}))(?![\\d]|[/-]\\d)`,
   'g',
 )
 
@@ -42,7 +42,7 @@ export function findDates(folded: string): FoundDate[] {
   for (const m of folded.matchAll(DATE_RE)) {
     const start = m.index ?? 0
     let iso: string | null
-    if (m[1]) iso = toIso(Number(m[4]), Number(m[3]), Number(m[1]))
+    if (m[1]) iso = toIso(m[4]!.length === 2 ? 2000 + Number(m[4]) : Number(m[4]), Number(m[3]), Number(m[1]))
     else if (m[5]) iso = toIso(Number(m[5]), Number(m[6]), Number(m[7]))
     else iso = toIso(Number(m[10]), MONTHS[m[9] ?? ''] ?? 0, Number(m[8]))
     if (iso) out.push({ iso, start, end: start + m[0].length })
