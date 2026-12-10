@@ -1,7 +1,7 @@
 # CLAIR
 
 CLAIR explique en langage simple les courriers administratifs français. Les données sensibles
-(numéro fiscal, sécurité sociale, IBAN, adresse, email, téléphone) sont masquées **dans le
+(numéro fiscal, sécurité sociale, IBAN, adresse, email, téléphone, identifiants de dossier, noms) sont masquées **dans le
 navigateur**, avant tout envoi à une IA. L'application est pour l'instant 100 % côté client.
 
 ## Installation

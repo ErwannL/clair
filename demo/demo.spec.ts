@@ -21,7 +21,11 @@ N° fiscal 00 00 000 000 000
 IBAN FR76 0000 0000 0000 0000 0000 000
 Montant de l'amende : 135,00 € à payer avant le 15 janvier 2027.`
 
+// Horloge figée : « Il reste N jours » et la date des lettres sont reproductibles.
+const DATE_FIGEE = new Date('2026-12-10T10:00:00')
+
 test('démo bureau : parcours complet', async ({ page }) => {
+  await page.clock.install({ time: DATE_FIGEE })
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'CLAIR' })).toBeVisible()
   await pause(page, 2000)
@@ -122,6 +126,7 @@ test('démo bureau : parcours complet', async ({ page }) => {
 
 // Projet « mobile » (iPhone 13, 390×844) : voir demo/playwright.config.ts.
 test('démo mobile : accueil et résultat', async ({ page }) => {
+  await page.clock.install({ time: DATE_FIGEE })
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'CLAIR' })).toBeVisible()
   await shot(page, '18-mobile-accueil')

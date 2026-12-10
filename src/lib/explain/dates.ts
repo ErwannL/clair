@@ -77,6 +77,25 @@ function letterDate(folded: string, dates: FoundDate[]): string | null {
   return null
 }
 
+/** Extrait autour d'une date, coupé sur une limite de phrase ou de mot (« … » si tronqué). */
+function excerpt(original: string, start: number, end: number): string {
+  const lo = Math.max(0, start - 60)
+  const window = original.slice(lo, start)
+  const boundary = Math.max(window.lastIndexOf('. '), window.lastIndexOf('\n'), window.lastIndexOf('! '), window.lastIndexOf('? '))
+  let from = start - 30 > lo ? start - 30 : lo
+  let truncated = from > 0
+  if (boundary >= 0) {
+    from = lo + boundary + 1
+    truncated = false
+  } else if (from > 0 && /\S/.test(original[from - 1] ?? ' ') && /\S/.test(original[from] ?? ' ')) {
+    // on est au milieu d'un mot : avancer jusqu'au mot suivant
+    const next = original.slice(from, start).search(/\s/)
+    from = next === -1 ? start : from + next
+  }
+  const text = original.slice(from, end).replace(/\s+/g, ' ').trim()
+  return truncated ? `… ${text}` : text
+}
+
 export function findDeadline(original: string): DateLimite | null {
   const folded = fold(original)
   const dates = findDates(folded)
@@ -84,8 +103,7 @@ export function findDeadline(original: string): DateLimite | null {
   for (const d of dates) {
     const before = folded.slice(Math.max(0, d.start - 60), d.start)
     if (DEADLINE_CUES.test(before)) {
-      const from = Math.max(0, d.start - 30)
-      return { iso: d.iso, source: original.slice(from, d.end).replace(/\s+/g, ' ').trim() }
+      return { iso: d.iso, source: excerpt(original, d.start, d.end) }
     }
   }
 

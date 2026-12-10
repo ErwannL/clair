@@ -71,18 +71,13 @@ Limites connues du produit :
 
 Constatations à la lecture des captures :
 
-- **Masquage incomplet sur les exemples** : seule la ligne de rue est masquée. Le code postal et
-  la ville, le nom (« Camille Exemple »), le numéro d'allocataire et le téléphone « 00 00 00 00 00 »
-  restent visibles dans le « texte analysé » (captures 05 et 19). Le README annonce pourtant le
-  téléphone comme masqué : à vérifier (le format fictif est peut-être non reconnu).
-- **Extraits de date tronqués** : « Extrait du courrier » commence au milieu d'un mot (« e : 135,00 € … »,
-  « nvoyer ces documents … »).
-- **Erreur d'import et résultat périmé** : après une erreur de fichier, le résultat précédent
-  reste affiché sous le message (capture 13), ce qui peut prêter à confusion.
-- **Pas de défilement automatique vers le résultat** : sur une page longue, le résultat apparaît
-  sous le formulaire ; sur mobile la page fait environ 14 500 px de haut (capture 19).
-- **Résultat dépendant de la date du jour** : « Il reste 36 jours » et la date de la lettre
-  changent selon le jour d'exécution, donc les captures ne sont pas reproductibles à l'identique.
-- **Correcteur orthographique** : le navigateur souligne les `[Champs]` à compléter dans la lettre
-  (capture 11), ce qui fait désordre.
+- **Masquage heuristique** : les noms de personnes sont détectés après une civilité ou sur une ligne
+  « Prénom NOM » seule ; un nom écrit autrement (au milieu d'une phrase, sans civilité) n'est pas
+  masqué. Les identifiants ne sont masqués que s'ils suivent un libellé connu (N° allocataire,
+  contrat, dossier, SIRET…). Relire toujours le texte masqué.
+- **Zone de saisie et liste des éléments masqués** : le texte collé dans la zone « Collez le texte »
+  et la liste « Ce qui a été masqué » affichent les valeurs d'origine, à l'écran seulement ;
+  seul le « texte réellement analysé » est masqué et transmis à l'explication.
 - **Vidéo** : la vidéo ne porte aucune légende ni voix ; elle ne montre que le parcours bureau.
+
+Corrigé dans cette version : masquage des exemples (code postal, ville, nom, identifiants, téléphone fictif), extraits de date coupés sur des mots entiers, résultat effacé après une erreur d'import, défilement vers le résultat (respecte `prefers-reduced-motion`), correcteur orthographique désactivé sur la lettre, horloge figée au 10/12/2026 pour des captures reproductibles.

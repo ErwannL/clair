@@ -10,6 +10,8 @@ export type FindingType =
   | 'adresse'
   | 'email'
   | 'telephone'
+  | 'identifiant'
+  | 'nom'
 
 export interface Finding {
   type: FindingType
@@ -27,6 +29,8 @@ export const PLACEHOLDERS: Record<FindingType, string> = {
   adresse: '[ADRESSE MASQUÉE]',
   email: '[EMAIL MASQUÉ]',
   telephone: '[TÉLÉPHONE MASQUÉ]',
+  identifiant: '[IDENTIFIANT MASQUÉ]',
+  nom: '[NOM MASQUÉ]',
 }
 
 export const TYPE_LABELS: Record<FindingType, string> = {
@@ -36,6 +40,8 @@ export const TYPE_LABELS: Record<FindingType, string> = {
   adresse: 'Adresse',
   email: 'Adresse email',
   telephone: 'Téléphone',
+  identifiant: 'Identifiant ou référence de dossier',
+  nom: 'Nom de personne',
 }
 
 interface Span {
@@ -102,7 +108,7 @@ const fiscalDetector = regexDetector(
 )
 
 const phoneDetector = regexDetector(
-  /(?<![\d.+-])(?:(?:\+|00)33[ .-]?|0)[1-9](?:[ .-]?\d{2}){4}(?!\d)(?![,]\d)/,
+  /(?<![\d.+-])(?:(?:\+|00)33[ .-]?|0)\d(?:[ .-]?\d{2}){4}(?!\d)(?![,]\d)/,
 )
 
 const STREET_TYPE =
@@ -110,15 +116,21 @@ const STREET_TYPE =
 const CONNECTOR = "(?:de la|de l['’]|de|du|des|d['’]|la|le|les|l['’]|sur|sous|en|et|aux?)"
 const CAP_WORD = "\\p{Lu}[\\p{L}'’-]*\\.?"
 const STREET_NAME = `(?:${CONNECTOR}\\s*)*(?:${CAP_WORD}|\\d{1,2})(?:[ -](?:${CONNECTOR}\\s*)*${CAP_WORD})*`
-const POSTAL = "(?:0[1-9]|[1-8]\\d|9[0-8])\\d{3}"
+// 00000 : code postal fictif des courriers de démonstration.
+const POSTAL = "(?:00000|(?:0[1-9]|[1-8]\\d|9[0-8])\\d{3})"
 const CITY = "\\p{Lu}[\\p{L}'’-]*(?:[ -]\\p{Lu}[\\p{L}'’-]*)*(?:\\s+CEDEX(?: \\d{1,2})?)?"
-const POSTAL_CITY = `(?<!\\d)${POSTAL}(?!\\d)[ \\t]+(?!(?:euros?|€)\\b)${CITY}`
+const POSTAL_CITY = `(?<!\\d)${POSTAL}(?!\\d)[ \\t]+(?!(?:[Ee]uros?|EUROS?|€))${CITY}`
 
 const streetRe = new RegExp(
   `(?<![\\d\\p{L}])\\d{1,4}(?:[ -]?(?:bis|ter|quater))?,?[ \\t]+${STREET_TYPE}[ \\t]+${STREET_NAME}(?:[ \\t]*,?[ \\t]*\\n?[ \\t]*${POSTAL_CITY})?`,
   'gu',
 )
 const postalCityRe = new RegExp(POSTAL_CITY, 'gu')
+// Code postal + ville seuls sur leur ligne (début de ligne), quel que soit le code.
+const postalCityLineRe = new RegExp(
+  `^[ \\t]*\\d{5}[ \\t]+(?!(?:[Ee]uros?|EUROS?|€))${CITY}[ \\t]*$`,
+  'gmu',
+)
 
 const addressDetector: Detector = (text) => {
   const spans: Span[] = []
@@ -130,6 +142,76 @@ const addressDetector: Detector = (text) => {
     const start = m.index ?? 0
     spans.push({ start, end: start + m[0].length })
   }
+  for (const m of text.matchAll(postalCityLineRe)) {
+    const lead = /^[ \t]*/.exec(m[0])?.[0].length ?? 0
+    const trail = /[ \t]*$/.exec(m[0])?.[0].length ?? 0
+    const start = (m.index ?? 0) + lead
+    spans.push({ start, end: (m.index ?? 0) + m[0].length - trail })
+  }
+  return spans
+}
+
+// --- Identifiants de dossier précédés d'un libellé (le libellé est conservé) ---
+const ID_KEYWORD =
+  "(?:allocataire|dossier(?: sinistre)?|contrat|police|soci[ée]taire|avis|t[ée]l[ée]paiement|contravention|compte cotisant|sinistre|lot|facture|client)"
+const ID_NUM = "(?:n[°º]|num[ée]ro)"
+const ID_LABEL = [
+  `${ID_NUM}[ \\t]*(?:(?:de|du|d['’])[ \\t]*)?${ID_KEYWORD}`,
+  `${ID_KEYWORD}[ \\t]+${ID_NUM}`,
+  "r[ée]f[ée]rence(?:[ \\t]+(?:du[ \\t]+dossier|de[ \\t]+l['’]avis|dossier))?",
+  "r[ée]f\\.",
+  'identifiant',
+  'siret',
+  'siren',
+].join('|')
+const idLabelRe = new RegExp(`(?<![\\p{L}\\d])(?:${ID_LABEL})(?![\\p{L}])[ \\t]*[:：]?[ \\t]*`, 'giu')
+// Valeur : jetons en majuscules/chiffres (au moins un chiffre dans le premier), séparés par des espaces.
+const idValueRe = /(?=[\dA-Z/-]*\d)[\dA-Z][\dA-Z/-]*(?![\p{L}])(?: [\dA-Z/-]+(?![\p{L}]))*/uy
+
+const identifierDetector: Detector = (text) => {
+  const spans: Span[] = []
+  for (const m of text.matchAll(idLabelRe)) {
+    const from = (m.index ?? 0) + m[0].length
+    idValueRe.lastIndex = from
+    const v = idValueRe.exec(text)
+    if (v) spans.push({ start: from, end: from + v[0].length })
+  }
+  // Plaque d'immatriculation SIV (AA-123-AA).
+  for (const m of text.matchAll(/(?<![\p{L}\d-])[A-Z]{2}-\d{3}-[A-Z]{2}(?![\p{L}\d-])/gu)) {
+    const start = m.index ?? 0
+    spans.push({ start, end: start + m[0].length })
+  }
+  return spans
+}
+
+// --- Noms de personnes ---
+const NAME_WORD = "\\p{Lu}[\\p{L}'’-]+"
+const CIVILITY_RE = new RegExp(
+  `(?<![\\p{L}])(?:M\\.|Mme|Mlle|Mr|Madame|Monsieur|Mademoiselle)[ \\t]+(?!(?:Le|La|Les|Du|De|Des)[ \\t])(${NAME_WORD}(?:[ \\t]+${NAME_WORD}){0,3})`,
+  'gu',
+)
+// Mots qui, en début de ligne, indiquent un organisme ou une formule, pas une personne.
+const NOT_A_PERSON =
+  /^(?:La|Le|Les|L|Caisse|Agence|Assurances?|Service|Direction|Mutuelle|Minist[èe]re|Mairie|Tr[ée]sor|Centre|Soci[ée]t[ée]|Cabinet|Banque|Pr[ée]fecture|Bonjour|Madame|Monsieur|Cordialement|Bien|Merci|Salutations|Objet|Avis|Votre|Notre|Pi[èe]ces)$/u
+// Ligne destinataire « Prénom NOM » (ou « Prénom Nom »), éventuellement suivie de « , … » ou « - … ».
+const recipientRe = new RegExp(
+  `^[ \\t]*((\\p{Lu}\\p{Ll}+(?:-\\p{Lu}\\p{Ll}+)?)[ \\t]+(\\p{Lu}[\\p{L}'’-]+))(?=[ \\t]*(?:$|,|[-–]))`,
+  'gmu',
+)
+
+const nameDetector: Detector = (text) => {
+  const spans: Span[] = []
+  for (const m of text.matchAll(CIVILITY_RE)) {
+    const name = m[1] ?? ''
+    const start = (m.index ?? 0) + m[0].length - name.length
+    spans.push({ start, end: start + name.length })
+  }
+  for (const m of text.matchAll(recipientRe)) {
+    const full = m[1] ?? ''
+    if (NOT_A_PERSON.test(m[2] ?? '') || NOT_A_PERSON.test(m[3] ?? '')) continue
+    const start = (m.index ?? 0) + m[0].indexOf(full)
+    spans.push({ start, end: start + full.length })
+  }
   return spans
 }
 
@@ -137,10 +219,12 @@ const addressDetector: Detector = (text) => {
 const DETECTORS: Array<[FindingType, Detector]> = [
   ['iban', ibanDetector],
   ['email', emailDetector],
+  ['identifiant', identifierDetector],
   ['securite-sociale', nirDetector],
   ['numero-fiscal', fiscalDetector],
   ['telephone', phoneDetector],
   ['adresse', addressDetector],
+  ['nom', nameDetector],
 ]
 
 export function redact(text: string): { text: string; findings: Finding[] } {

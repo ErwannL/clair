@@ -6,9 +6,11 @@ interface Props {
   extractor: TextExtractor
   disabled?: boolean
   onText: (text: string) => void
+  /** Appelé quand l'import d'un fichier échoue (le résultat précédent doit être effacé). */
+  onError?: () => void
 }
 
-export function Importer({ extractor, disabled = false, onText }: Props) {
+export function Importer({ extractor, disabled = false, onText, onError }: Props) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
@@ -27,6 +29,7 @@ export function Importer({ extractor, disabled = false, onText }: Props) {
       onText(extracted)
     } catch (err) {
       setError(errorMessage(err))
+      onError?.()
     } finally {
       setProgress(null)
       if (fileRef.current) fileRef.current.value = ''

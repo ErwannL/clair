@@ -13,6 +13,8 @@ export interface Fixture {
   /** Valeurs attendues par les tests. */
   dateLimiteIso: string
   montant: number | null
+  /** Éléments personnels (fictifs) qui ne doivent plus apparaître après redact(). */
+  personal: string[]
 }
 
 export const FIXTURES: Fixture[] = [
@@ -22,6 +24,7 @@ export const FIXTURES: Fixture[] = [
     titre: 'CAF : pièces justificatives manquantes',
     dateLimiteIso: '2027-01-15',
     montant: null,
+    personal: ["Camille Exemple", "10 rue de l'Exemple", "00000 Exempleville", "0000000", "00 00 00 00 00"],
     texte: `Caisse d'allocations familiales de Exempleville
 Paris, le 2 décembre 2026
 
@@ -51,6 +54,7 @@ La CAF`,
     titre: 'Impôts : avis de taxe foncière',
     dateLimiteIso: '2027-02-15',
     montant: 1234.56,
+    personal: ["Camille Exemple", "10 rue de l'Exemple", "00000 Exempleville", "00 00 000 000 000"],
     texte: `Direction générale des Finances publiques - DGFiP
 Service des impôts des particuliers de Exempleville
 
@@ -74,6 +78,7 @@ Vous pouvez présenter une réclamation avant le 31 décembre 2027.`,
     titre: 'URSSAF : cotisations à régler',
     dateLimiteIso: '2027-01-31',
     montant: 486.2,
+    personal: ["Camille Exemple", "000 000 000 00000", "camille@exemple.invalid"],
     texte: `URSSAF Exemple-Région
 Exempleville, le 5 décembre 2026
 
@@ -93,6 +98,7 @@ En cas de retard, des majorations pourront s'appliquer.`,
     titre: 'Assurance : sinistre, pièces à fournir',
     dateLimiteIso: '2027-01-10',
     montant: 300,
+    personal: ["Camille Exemple", "0000000000", "0000-0000"],
     texte: `Assurances Exemple Mutuelle
 Exempleville, le 1er décembre 2026
 
@@ -116,6 +122,7 @@ Sans réponse de votre part, votre dossier ne pourra pas être traité.`,
     titre: 'Bail : loyer impayé, délai de 30 jours',
     dateLimiteIso: '2027-01-08',
     montant: 650,
+    personal: ["Camille Exemple", "0000"],
     texte: `Agence Exemple Immobilier
 Exempleville, le 9 décembre 2026
 
@@ -139,6 +146,7 @@ Votre dépôt de garantie reste inchangé.`,
     titre: 'Amende : avis de contravention',
     dateLimiteIso: '2027-01-20',
     montant: 68,
+    personal: ["Camille Exemple", "AA-000-AA"],
     texte: `ANTAI - Agence nationale de traitement automatisé des infractions
 AVIS DE CONTRAVENTION
 

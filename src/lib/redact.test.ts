@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FIXTURES } from '../fixtures'
 import { redact } from './redact'
 
 const types = (t: string) => redact(t).findings.map((f) => f.type)
@@ -63,7 +64,7 @@ describe('IBAN', () => {
     expect(r.text).toBe('[IBAN MASQUÉ] MERCI')
   })
   it('ne prend pas un simple code pour un IBAN', () => {
-    expect(types('Référence AB12 CD34')).toEqual([])
+    expect(types('Code AB12 CD34')).toEqual([])
   })
 })
 
@@ -170,4 +171,39 @@ describe('findings et cas combinés', () => {
     const once = redact('12 rue de la Paix, 75002 Paris').text
     expect(redact(once).text).toBe(once)
   })
+})
+
+describe('téléphone fictif, code postal, identifiants, noms', () => {
+  it('masque le téléphone fictif 00 00 00 00 00', () => {
+    expect(redact('Téléphone : 00 00 00 00 00').text).toBe('Téléphone : [TÉLÉPHONE MASQUÉ]')
+  })
+  it('masque un code postal + ville seul sur sa ligne', () => {
+    expect(redact('Madame X\n12345 Villeneuve\nSuite').text).toContain('[ADRESSE MASQUÉE]')
+    expect(redact('12345 Euros').findings).toEqual([])
+  })
+  it('masque les identifiants en conservant le libellé', () => {
+    expect(redact('N° allocataire : 1234567').text).toBe('N° allocataire : [IDENTIFIANT MASQUÉ]')
+    expect(redact('Contrat n° AB-123456').text).toBe('Contrat n° [IDENTIFIANT MASQUÉ]')
+    expect(redact('Référence de l’avis : 24 12 345 678 901 2').text).toContain('Référence de l’avis : [')
+    expect(redact('numéro de contravention 1234567890\nVous devez').text).toBe(
+      'numéro de contravention [IDENTIFIANT MASQUÉ]\nVous devez',
+    )
+    expect(redact('SIRET : 123 456 789 00012').text).toBe('SIRET : [IDENTIFIANT MASQUÉ]')
+  })
+  it('masque les noms après civilité ou en ligne destinataire', () => {
+    expect(redact('Bonjour Madame Dupont-Martin, voici').text).toBe('Bonjour Madame [NOM MASQUÉ], voici')
+    expect(redact('M. Jean Durand').text).toBe('M. [NOM MASQUÉ]')
+    expect(redact('Jean DURAND\n3 rue X').text).toContain('[NOM MASQUÉ]\n')
+  })
+  it('ne masque pas les organismes ni les formules', () => {
+    const t = 'La CAF\nURSSAF Exemple-Région\nDGFiP\nMadame, Monsieur,\nCordialement,'
+    expect(redact(t).text).toBe(t)
+  })
+  for (const f of FIXTURES) {
+    it(`fixture ${f.id} : aucun élément personnel ne subsiste`, () => {
+      expect(f.personal.length).toBeGreaterThan(0)
+      const out = redact(f.texte).text
+      for (const p of f.personal) expect(out, p).not.toContain(p)
+    })
+  }
 })

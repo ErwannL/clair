@@ -63,7 +63,7 @@ export function ResponseEditor({ explanation, now }: Props) {
       </select>
 
       <label htmlFor={areaId} className="spaced">Votre lettre (modifiable)</label>
-      <textarea id={areaId} rows={22} value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea id={areaId} rows={22} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       <p className="hint">
         Les champs entre crochets, par exemple [Votre nom], sont à compléter par vous : CLAIR n’y met aucune donnée
         de votre courrier.

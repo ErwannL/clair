@@ -38,8 +38,17 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
       const { text: maskedText, findings } = redact(raw)
       const explanation = await explainer.explain(maskedText)
       setResult({ maskedText, findings, explanation })
-      setTimeout(() => resultRef.current?.focus(), 0)
+      setTimeout(() => {
+        const el = resultRef.current
+        if (!el) return
+        el.focus({ preventScroll: true })
+        if (typeof el.scrollIntoView === 'function') {
+          const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+        }
+      }, 0)
     } catch {
+      setResult(null)
       setError('L’analyse a échoué. Réessayez ou contactez directement l’organisme qui vous écrit.')
     } finally {
       setBusy(false)
@@ -83,7 +92,12 @@ export function App({ extractor = defaultExtractor, explainer = ruleExplainer, n
           </p>
         </header>
 
-        <Importer key={resetCount} extractor={extractor} disabled={busy} onText={(t) => void analyse(t)} />
+        <Importer
+          key={resetCount}
+          extractor={extractor} disabled={busy}
+          onText={(t) => void analyse(t)}
+          onError={() => setResult(null)}
+        />
 
         <div className="privacy">
           <label className="check">
