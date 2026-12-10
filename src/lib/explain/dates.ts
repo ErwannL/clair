@@ -31,8 +31,9 @@ export interface FoundDate {
   end: number
 }
 
+// Formats : 03/03/2027, 03.03.2027, 03-03-2027, 2027-03-03, « 3 mars 2027 », « 1er février 2027 ».
 const DATE_RE = new RegExp(
-  `(?<!\\d)(?:(\\d{1,2})/(\\d{1,2})/(\\d{4})|(\\d{1,2})(?:er)? (${Object.keys(MONTHS).join('|')}) (\\d{4}))(?!\\d)`,
+  `(?<![\\d.,/-])(?:(\\d{1,2})([/.-])(\\d{1,2})\\2(\\d{4})|(\\d{4})-(\\d{2})-(\\d{2})|(\\d{1,2})(?:er|ier)? +(${Object.keys(MONTHS).join('|')}) +(\\d{4}))(?![\\d]|[/-]\\d)`,
   'g',
 )
 
@@ -40,9 +41,10 @@ export function findDates(folded: string): FoundDate[] {
   const out: FoundDate[] = []
   for (const m of folded.matchAll(DATE_RE)) {
     const start = m.index ?? 0
-    const iso = m[1]
-      ? toIso(Number(m[3]), Number(m[2]), Number(m[1]))
-      : toIso(Number(m[6]), MONTHS[m[5] ?? ''] ?? 0, Number(m[4]))
+    let iso: string | null
+    if (m[1]) iso = toIso(Number(m[4]), Number(m[3]), Number(m[1]))
+    else if (m[5]) iso = toIso(Number(m[5]), Number(m[6]), Number(m[7]))
+    else iso = toIso(Number(m[10]), MONTHS[m[9] ?? ''] ?? 0, Number(m[8]))
     if (iso) out.push({ iso, start, end: start + m[0].length })
   }
   return out
@@ -64,15 +66,42 @@ function addMonths(iso: string, months: number): string {
   return d.toISOString().slice(0, 10)
 }
 
-const DEADLINE_CUES =
-  /(avant le|avant la date du|au plus tard le|au plus tard avant le|jusqu'au|date limite[^\d\n]{0,30}|date d'echeance[^\d\n]{0,30}|echeance[^\d\n]{0,20}|d'ici le|payable le|a regler le|a payer le|au plus tard) *:? *$/
+const WEEKDAY = '(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)'
 
-/** Date du courrier : « Fait à …, le … » ou première date des 400 premiers caractères. */
-function letterDate(folded: string, dates: FoundDate[]): string | null {
+/** Formules qui précèdent une date limite (texte sans accents ni casse). */
+const DEADLINE_CUES = new RegExp(
+  '(?:avant le|avant la date du|au plus tard(?: avant le| pour le| le)?|jusqu\'au|jusqu\'a la date du|' +
+    'date limite[^\\d\\n]{0,40}|date d\'echeance[^\\d\\n]{0,40}|echeance[^\\d\\n]{0,25}|delai de rigueur[^\\d\\n]{0,25}|' +
+    'd\'ici le|d\'ici au|payable le|payable avant le|a regler le|a payer le|a verser le|a retourner le|a transmettre avant le)' +
+    ` *:? *(?:le )?(?:${WEEKDAY} )?$`,
+)
+/** Formules qui suivent une date limite (« le 10 février 2027 au plus tard »). */
+const DEADLINE_AFTER = /^[ ,]*(?:inclus[ ,]*)?(?:au plus tard|dernier delai|dernier jour)/
+
+/** Date du courrier : « Fait à …, le … », « Paris, le … » seul sur sa ligne, « courrier du … ». Jamais inventée. */
+const SIGNED_BEFORE = new RegExp(
+  `(?:fait|etabli|redige|signe|envoye|expedie|emis)(?: a [^,\\n]{1,50},?)? +(?:le|en date du) +(?:${WEEKDAY} )?$`,
+)
+const LETTER_REF_BEFORE =
+  /(?:date du (?:present )?courrier|courrier du|lettre du|en date du|date d'envoi|date du present avis|date *:)[ :]*$/
+const CITY = "\\p{Lu}[\\p{L}'’-]*(?: \\p{Lu}[\\p{L}'’-]*){0,3}"
+const HEADER_LINE_PREFIX = new RegExp(`^[ \\t]*(?:${CITY}[ \\t]*,?[ \\t]*)?(?:[Ll]e[ \\t]+)?(?:${WEEKDAY}[ \\t]+)?$`, 'u')
+
+function isDeadlineDate(folded: string, d: FoundDate): boolean {
+  const before = folded.slice(Math.max(0, d.start - 60), d.start)
+  return DEADLINE_CUES.test(before) || DEADLINE_AFTER.test(folded.slice(d.end, d.end + 40))
+}
+
+function letterDate(original: string, folded: string, dates: FoundDate[]): string | null {
   for (const d of dates) {
-    if (d.start > 400) break
-    const before = folded.slice(Math.max(0, d.start - 40), d.start)
-    if (!DEADLINE_CUES.test(before)) return d.iso
+    if (isDeadlineDate(folded, d)) continue
+    const lineStart = folded.lastIndexOf('\n', d.start - 1) + 1
+    const nl = folded.indexOf('\n', d.end)
+    const lineEnd = nl === -1 ? folded.length : nl
+    const prefixF = folded.slice(lineStart, d.start)
+    if (SIGNED_BEFORE.test(prefixF) || LETTER_REF_BEFORE.test(prefixF)) return d.iso
+    const suffix = folded.slice(d.end, lineEnd).trim()
+    if ((suffix === '' || suffix === '.') && HEADER_LINE_PREFIX.test(original.slice(lineStart, d.start))) return d.iso
   }
   return null
 }
@@ -96,42 +125,92 @@ function excerpt(original: string, start: number, end: number): string {
   return truncated ? `… ${text}` : text
 }
 
-export function findDeadline(original: string): DateLimite | null {
+
+export interface DeadlineInfo {
+  deadline: DateLimite | null
+  /** Vrai si le courrier donne un délai relatif (« sous 30 jours ») mais qu'aucune date de départ fiable n'est connue. */
+  needsReceptionDate: boolean
+}
+
+const NUMBER_WORDS: Record<string, number> = {
+  un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10,
+  douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, 'quarante-cinq': 45, soixante: 60,
+  'quatre-vingt-dix': 90,
+}
+const NUMBER_WORD_ALT = Object.keys(NUMBER_WORDS)
+  .sort((a, b) => b.length - a.length)
+  .join('|')
+
+const RELATIVE_RE = new RegExp(
+  "(?:dans un delai (?:maximum |maximal )?(?:de|d')|sous un delai (?:de|d')|un delai (?:de|d')|delai (?:de|d')|sous|dans les|dans) ?" +
+    `(\\d{1,3}|${NUMBER_WORD_ALT}) (jours?|mois|semaines?)(?: (calendaires|ouvres|ouvrables|francs))?(?![a-z])`,
+)
+/** Point de départ du délai qui n'est pas la date du courrier. */
+const NOT_LETTER_ANCHOR =
+  /^[^.\n]{0,80}?(?:a compter|a partir|des|apres|suivant)(?: de| du| d')?(?: la| l')? ?(?:premiere )?(?:reception|notification|presentation|remise|infraction|constat|survenance|sinistre|signature)/
+
+function addBusinessDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  let left = days
+  while (left > 0) {
+    d.setUTCDate(d.getUTCDate() + 1)
+    const wd = d.getUTCDay()
+    if (wd !== 0 && wd !== 6) left--
+  }
+  return d.toISOString().slice(0, 10)
+}
+
+export function findDeadlineInfo(original: string): DeadlineInfo {
   const folded = fold(original)
   const dates = findDates(folded)
 
   for (const d of dates) {
-    const before = folded.slice(Math.max(0, d.start - 60), d.start)
-    if (DEADLINE_CUES.test(before)) {
-      return { iso: d.iso, source: excerpt(original, d.start, d.end) }
-    }
+    if (isDeadlineDate(folded, d)) return { deadline: { iso: d.iso, source: excerpt(original, d.start, d.end) }, needsReceptionDate: false }
   }
 
-  const rel = /(?:dans un delai de|dans un delai maximum de|sous|dans les|dans) (\d{1,3}) (jours?|mois)/.exec(folded)
-  if (rel) {
-    const base = letterDate(folded, dates)
-    const n = Number(rel[1])
-    if (base && n > 0) {
-      const iso = rel[2]?.startsWith('mois') ? addMonths(base, n) : addDays(base, n)
-      return { iso, source: `${original.slice(rel.index, rel.index + rel[0].length)} (à compter du courrier)` }
-    }
+  const rel = RELATIVE_RE.exec(folded)
+  if (!rel) return { deadline: null, needsReceptionDate: false }
+  const raw = rel[1] ?? ''
+  const n = /^\d/.test(raw) ? Number(raw) : (NUMBER_WORDS[raw] ?? 0)
+  if (n <= 0) return { deadline: null, needsReceptionDate: false }
+  const afterRel = folded.slice(rel.index + rel[0].length)
+  const base = NOT_LETTER_ANCHOR.test(afterRel) ? null : letterDate(original, folded, dates)
+  if (!base) return { deadline: null, needsReceptionDate: true }
+  const unit = rel[2] ?? ''
+  let iso: string
+  if (unit.startsWith('mois')) iso = addMonths(base, n)
+  else if (unit.startsWith('semaine')) iso = addDays(base, n * 7)
+  else if (rel[3] === 'ouvres' || rel[3] === 'ouvrables') iso = addBusinessDays(base, n)
+  else iso = addDays(base, n)
+  return {
+    deadline: { iso, source: `${original.slice(rel.index, rel.index + rel[0].length).trim()} (à compter du courrier)` },
+    needsReceptionDate: false,
   }
-  return null
 }
 
-const AMOUNT_RE = /(?<![\d,.])(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,(\d{1,2}))? ?(?:€|euros?)(?![a-z])/g
-const AMOUNT_CUES = /(montant|somme|total|solde|reste|regler|payer|verser|rembourser|dette|indu|loyer|due?s?)[^\n]{0,40}$/
+export function findDeadline(original: string): DateLimite | null {
+  return findDeadlineInfo(original).deadline
+}
+
+const NUM = '(\\d{1,3}(?:[ .]\\d{3})+|\\d+)(?:[,.](\\d{1,2})(?!\\d))?'
+const AMOUNT_AFTER_RE = new RegExp(`(?<![\\d,.])${NUM} ?(?:€|euros?|eur)(?![a-z])`, 'g')
+const AMOUNT_BEFORE_RE = new RegExp(`(?<![a-z\\d])(?:€|eur) ?${NUM}(?![\\d]|[,.]\\d)`, 'g')
+const AMOUNT_CUES =
+  /(montant|somme|total|solde|reste|regler|payer|verser|rembourser|dette|indu|loyer|due?s?|amende|penalite|redevance|cotisations?)[^\n]{0,40}$/
 
 export function findAmount(original: string): Montant | null {
   const folded = fold(original)
-  const found: Array<{ valeur: number; texte: string; cued: boolean }> = []
-  for (const m of folded.matchAll(AMOUNT_RE)) {
-    const start = m.index ?? 0
-    const intPart = (m[1] ?? '0').replace(/[ .]/g, '')
-    const valeur = Number(`${intPart}.${m[2] ?? '0'}`)
-    const cued = AMOUNT_CUES.test(folded.slice(Math.max(0, start - 50), start))
-    found.push({ valeur, texte: original.slice(start, start + m[0].length), cued })
+  const found: Array<{ valeur: number; texte: string; cued: boolean; start: number }> = []
+  for (const re of [AMOUNT_AFTER_RE, AMOUNT_BEFORE_RE]) {
+    for (const m of folded.matchAll(re)) {
+      const start = m.index ?? 0
+      const intPart = (m[1] ?? '0').replace(/[ .]/g, '')
+      const valeur = Number(`${intPart}.${m[2] ?? '0'}`)
+      const cued = AMOUNT_CUES.test(folded.slice(Math.max(0, start - 50), start))
+      found.push({ valeur, texte: original.slice(start, start + m[0].length), cued, start })
+    }
   }
+  found.sort((a, b) => a.start - b.start)
   const best = found.find((f) => f.cued) ?? found[0]
   return best ? { valeur: best.valeur, texte: best.texte } : null
 }
