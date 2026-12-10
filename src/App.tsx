@@ -1,62 +1,78 @@
-import { useState } from 'react'
-import { redact, TYPE_LABELS, type Finding } from './lib/redact'
+import { useRef, useState } from 'react'
+import { Disclaimer } from './components/Disclaimer'
+import { Importer } from './components/Importer'
+import { ResultView } from './components/ResultView'
+import { extractor as defaultExtractor, type TextExtractor } from './lib/extract'
+import { ruleExplainer, type Explainer, type Explanation } from './lib/explain'
+import { redact, type Finding } from './lib/redact'
 
 interface Result {
-  text: string
+  maskedText: string
   findings: Finding[]
+  explanation: Explanation
 }
 
-export function App() {
-  const [input, setInput] = useState('')
+interface Props {
+  extractor?: TextExtractor
+  explainer?: Explainer
+  now?: Date
+}
+
+export function App({ extractor = defaultExtractor, explainer = ruleExplainer, now }: Props) {
   const [result, setResult] = useState<Result | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const resultRef = useRef<HTMLDivElement>(null)
+
+  async function analyse(raw: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      // Pipeline : texte brut -> redact() -> SEUL le texte masqué est transmis à l'explication.
+      const { text: maskedText, findings } = redact(raw)
+      const explanation = await explainer.explain(maskedText)
+      setResult({ maskedText, findings, explanation })
+      setTimeout(() => resultRef.current?.focus(), 0)
+    } catch {
+      setError('L’analyse a échoué. Réessayez ou contactez directement l’organisme qui vous écrit.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
-    <main className="container">
-      <header>
-        <h1>CLAIR</h1>
-        <p className="lead">
-          Comprendre simplement vos courriers administratifs. Vos données sensibles sont masquées
-          dans votre navigateur, avant tout envoi.
-        </p>
-      </header>
+    <>
+      <main className="container">
+        <header>
+          <h1>CLAIR</h1>
+          <p className="lead">
+            Comprendre simplement vos courriers administratifs. Vos données sensibles sont masquées
+            dans votre navigateur, avant toute analyse. Rien n’est envoyé sur internet.
+          </p>
+        </header>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          setResult(redact(input))
-        }}
-      >
-        <label htmlFor="courrier">Collez le texte de votre courrier</label>
-        <textarea
-          id="courrier"
-          rows={10}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-        />
-        <button type="submit">Masquer les données sensibles</button>
-      </form>
+        <Importer extractor={extractor} disabled={busy} onText={(t) => void analyse(t)} />
 
-      {result && (
-        <section aria-labelledby="titre-resultat" className="result">
-          <h2 id="titre-resultat">Résultat</h2>
-          <h3>Texte masqué</h3>
-          <pre data-testid="texte-masque" tabIndex={0} aria-label="Texte masqué">
-            {result.text}
-          </pre>
-          <h3>Éléments masqués ({result.findings.length})</h3>
-          {result.findings.length === 0 ? (
-            <p>Aucune donnée sensible détectée. Relisez tout de même le texte avant de continuer.</p>
-          ) : (
-            <ul data-testid="liste-masques">
-              {result.findings.map((f) => (
-                <li key={`${f.start}-${f.type}`}>
-                  <strong>{TYPE_LABELS[f.type]}</strong> : <code>{f.original}</code>
-                </li>
-              ))}
-            </ul>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+
+        <div ref={resultRef} tabIndex={-1} className="result-wrap">
+          {result && (
+            <ResultView
+              explanation={result.explanation}
+              maskedText={result.maskedText}
+              findings={result.findings}
+              now={now}
+            />
           )}
-        </section>
-      )}
-    </main>
+        </div>
+      </main>
+      <footer className="container footer">
+        <Disclaimer variant="pied" />
+      </footer>
+    </>
   )
 }

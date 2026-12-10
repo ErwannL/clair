@@ -25,6 +25,7 @@ describe('numéro fiscal', () => {
 })
 
 describe('sécurité sociale', () => {
+  // NIR FICTIF : valeur d'exemple, ne correspond à aucune personne réelle.
   it('masque un NIR de 15 chiffres collés', () => {
     expect(types('185057800608436')).toEqual(['securite-sociale'])
   })
